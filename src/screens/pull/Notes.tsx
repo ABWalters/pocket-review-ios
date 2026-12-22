@@ -1,0 +1,84 @@
+// Every note in reading order, the text they become, and Copy.
+import { useState } from "react";
+import { Text, View } from "react-native";
+import { locationOf, type Draft } from "../../domain/draft.ts";
+import { orderDrafts, promptFor, type FeedbackStyle } from "../../domain/feedback.ts";
+import { pullHref } from "../../domain/route.ts";
+import { copyText, shareText } from "../../platform/copy.ts";
+import { useApp } from "../../state/app.tsx";
+import { navigate } from "../../state/router";
+import { Button, Eyebrow, Segmented, type } from "../../ui/common.tsx";
+import { Composer } from "../../ui/Composer.tsx";
+import { NoteItem } from "../../ui/NoteItem.tsx";
+import { c } from "../../ui/theme.ts";
+import type { Review } from "./useReview.ts";
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+export function Notes({ review, composing, onOpen }: { review: Review; composing: boolean; onOpen: (note: Draft) => void }) {
+  const app = useApp();
+  const { pull, drafts } = review;
+  const [style, setStyle] = useState<FeedbackStyle>("full");
+  const [status, setStatus] = useState("");
+  const [preview, setPreview] = useState(false);
+  const notes = orderDrafts(pull.files, drafts);
+  const changes = drafts.filter((draft) => draft.kind === "change").length;
+  const prompt = promptFor(pull, drafts, style);
+  const close = () => navigate(pullHref(pull.id, "notes"));
+
+  const copy = async () => {
+    const result = (await copyText(prompt)) ? "Copied" : (await shareText(prompt)) ? "Shared" : "Copy failed";
+    setStatus(result);
+    setTimeout(() => setStatus(""), 2000);
+  };
+
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={{ gap: 4 }}>
+        <Eyebrow>Notes</Eyebrow>
+        <Text role="heading" style={type.heading}>Hand off to an agent</Text>
+        <Text style={type.body}>
+          {plural(changes, "change")} to make, {plural(drafts.length - changes, "question")} to answer
+        </Text>
+      </View>
+      {composing ? (
+        <Composer
+          label="General note"
+          voicePrompt={review.voicePrompt}
+          onCancel={close}
+          onSubmit={(kind, body) => {
+            app.notes.add(pull.id, { headSha: pull.headSha, path: "", side: "general", startLine: 0, endLine: 0, quotedLines: "", body, kind });
+            app.notesChanged();
+            close();
+          }}
+        />
+      ) : (
+        <Button label="Add general note" onPress={() => navigate(pullHref(pull.id, "notes", true))} style={{ alignSelf: "flex-start" }} />
+      )}
+      {notes.length === 0 ? (
+        <View style={{ gap: 6 }}>
+          <Text style={type.subhead}>No notes yet</Text>
+          <Text style={[type.body, { color: c.muted }]}>Tap a line in Changes, or use Note on a file.</Text>
+        </View>
+      ) : (
+        <>
+          <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 6, overflow: "hidden", gap: 1, backgroundColor: c.line2 }}>
+            {notes.map((note) => (
+              <NoteItem key={note.id} note={note} where={locationOf(note)} removable onOpen={note.path ? () => onOpen(note) : undefined} />
+            ))}
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
+            <Segmented label="Prompt style" value={style} onChange={setStyle} options={[{ value: "full", label: "Full" }, { value: "compact", label: "Compact" }]} />
+            <Button label={status || `Copy ${plural(notes.length, "note")}`} kind="primary" onPress={() => void copy()} />
+          </View>
+          <Button label={preview ? "Hide prompt preview" : "Prompt preview"} kind="plain" onPress={() => setPreview(!preview)} style={{ alignSelf: "flex-start" }} />
+          {preview && (
+            <View style={{ padding: 14, borderWidth: 1, borderColor: c.line, borderRadius: 6, backgroundColor: c.surface }}>
+              <Text testID="prompt" selectable style={[type.meta, { color: c.fg2 }]}>{prompt}</Text>
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+}

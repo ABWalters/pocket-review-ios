@@ -16,6 +16,18 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-font"]
+    "plugins": [
+      "expo-font",
+      [
+        "expo-secure-store",
+        { "faceIDPermission": false }
+      ],
+      [
+        "expo-audio",
+        { "microphonePermission": "Pocket Review records voice notes to turn them into text." }
+      ],
+      "expo-video",
+      "expo-sqlite"
+    ]
   }
 }
