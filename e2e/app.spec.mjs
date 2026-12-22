@@ -202,3 +202,31 @@ test("fits a 360 px phone without sideways scrolling", async ({ page }) => {
   expect(pill.x).toBeGreaterThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test("goes back from a pull request by the button and by the browser", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("pull-row").first().click();
+  await expect(page.getByRole("tablist")).toBeVisible();
+  await page.getByRole("button", { name: "Back to pull requests" }).click();
+  await expect(page.getByRole("heading", { name: "24 to read." })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("tablist")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "24 to read." })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("opens a deep link on its tab, with the highlight under it", async ({ page }) => {
+  await page.goto(`${PR}/notes`);
+  const notes = page.getByRole("tab", { name: /^Notes/ });
+  await expect(notes).toHaveAttribute("aria-selected", "true");
+  const under = async (tab) => {
+    const [a, b] = await Promise.all([page.getByTestId("tab-highlight").boundingBox(), tab.boundingBox()]);
+    return Math.abs(a.x - b.x) + Math.abs(a.width - b.width);
+  };
+  await expect.poll(() => under(notes)).toBeLessThan(2);
+  const changes = page.getByRole("tab", { name: /^Changes/ });
+  await changes.click();
+  await expect.poll(() => under(changes)).toBeLessThan(2);
+  await expect(page).toHaveURL(/#\/pr\/acme~widgets~12\/changes$/);
+});
