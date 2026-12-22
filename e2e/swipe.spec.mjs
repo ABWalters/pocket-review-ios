@@ -10,6 +10,12 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
 });
 
+// Waits for the pull request, so that a first swipe has something to move.
+async function open(page, path = PR) {
+  await page.goto(path);
+  await expect(page.getByRole("heading", { name: /Retry webhook/ }).first()).toBeVisible();
+}
+
 // One finger from a point, moved in steps. `hold` runs before it lifts.
 async function swipe(page, { x, y }, dx, dy = 0, hold) {
   const cdp = await page.context().newCDPSession(page);
@@ -35,7 +41,7 @@ const centre = async (locator) => {
 };
 
 test("swipes through the tabs in order, without wrapping round", async ({ page }) => {
-  await page.goto(PR);
+  await open(page);
   await expect(selected(page)).toHaveAccessibleName(/^Overview/);
   await right(page);
   await expect(selected(page)).toHaveAccessibleName(/^Overview/);
@@ -50,7 +56,7 @@ test("swipes through the tabs in order, without wrapping round", async ({ page }
 });
 
 test("the next tab and the highlight follow the finger, and a short drag goes back", async ({ page }) => {
-  await page.goto(PR);
+  await open(page);
   const highlight = page.getByTestId("tab-highlight");
   const start = (await highlight.boundingBox()).x;
   await swipe(page, { x: 320, y: 500 }, -90, 0, async () => {
@@ -63,11 +69,12 @@ test("the next tab and the highlight follow the finger, and a short drag goes ba
 });
 
 test("keeps each tab's scroll position, through a vertical drag and the artifact reader", async ({ page }) => {
-  await page.goto(PR);
+  await open(page);
   await swipe(page, { x: 200, y: 600 }, -20, -300);
   await expect(page).toHaveURL(/widgets~12$/);
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
+  await page.waitForTimeout(500);
   const overview = await scrolled(page);
-  expect(overview).toBeGreaterThan(100);
   await left(page);
   expect(await scrolled(page)).toBe(0);
   await left(page);
@@ -84,7 +91,7 @@ test("keeps each tab's scroll position, through a vertical drag and the artifact
 });
 
 test("leaves taps, line ranges, sheets, the composer and the screen edge alone", async ({ page }) => {
-  await page.goto(`${PR}/changes`);
+  await open(page, `${PR}/changes`);
   const line = (number) => page.getByTestId(`line-src/retry.ts-additions-${number}`);
   await line(2).tap();
   await line(4).tap();
@@ -122,7 +129,7 @@ test("leaves taps, line ranges, sheets, the composer and the screen edge alone",
 });
 
 test("scrolls wide code sideways instead of switching tabs", async ({ page }) => {
-  await page.goto(`${PR}/changes`);
+  await open(page, `${PR}/changes`);
   await page.getByRole("button", { name: "View settings" }).click();
   await page.getByRole("switch", { name: /wrap/i }).click();
   await page.getByRole("button", { name: "Done" }).click();

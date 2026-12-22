@@ -6,6 +6,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { resolveAsset, type Asset } from "../github/asset.ts";
 import { readSecret } from "../storage/secrets";
 import { openUrl, Skeleton, type } from "./common.tsx";
+import { usePauseWhenHidden } from "./tab.ts";
 import { c } from "./theme.ts";
 
 export function AssetMedia({ url, alt }: { url: string; alt: string }) {
@@ -48,5 +49,6 @@ export function AssetMedia({ url, alt }: { url: string; alt: string }) {
 
 function Video({ url }: { url: string }) {
   const player = useVideoPlayer(url);
+  usePauseWhenHidden(() => player.pause());
   return <VideoView player={player} nativeControls style={{ width: "100%", aspectRatio: 16 / 9 }} />;
 }

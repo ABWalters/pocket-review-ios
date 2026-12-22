@@ -6,7 +6,7 @@ import { GestureDetector, GestureStateManager, PointerType, usePanGesture } from
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { dragPosition, settleIndex } from "../../domain/swipe.ts";
-import { OpenEditors } from "../../ui/openEditor.ts";
+import { OpenEditors, TabShown } from "../../ui/tab.ts";
 import { SwipeBlock } from "../../ui/SideScroller.tsx";
 
 // The left and right screen edges belong to the system's and the browser's swipe-back.
@@ -42,6 +42,7 @@ export function TabPager({
   pager,
   count,
   enabled,
+  covered,
   onDrag,
   onSwipe,
   children,
@@ -49,6 +50,8 @@ export function TabPager({
   pager: Pager;
   count: number;
   enabled: boolean;
+  // True while something else is drawn over the tabs.
+  covered: boolean;
   onDrag: () => void;
   onSwipe: (index: number) => void;
   children: (index: number) => ReactNode;
@@ -120,7 +123,7 @@ export function TabPager({
           <Animated.View style={[{ flex: 1 }, fade]}>
             {Array.from({ length: count }, (_, at) =>
               pager.drawn.has(at) ? (
-                <Page key={at} at={at} current={at === index} page={page} width={width} report={report}>
+                <Page key={at} at={at} current={at === index} shown={at === index && !covered} page={page} width={width} report={report}>
                   {children(at)}
                 </Page>
               ) : null,
@@ -132,16 +135,16 @@ export function TabPager({
   );
 }
 
-function Page({ at, current, page, width, report, children }: { at: number; current: boolean; page: SharedValue<number>; width: SharedValue<number>; report: (at: number, change: number) => void; children: ReactNode }) {
+function Page({ at, current, shown, page, width, report, children }: { at: number; current: boolean; shown: boolean; page: SharedValue<number>; width: SharedValue<number>; report: (at: number, change: number) => void; children: ReactNode }) {
   const editing = useCallback((change: number) => report(at, change), [at, report]);
   const style = useAnimatedStyle(() => {
-    const shown = Math.abs(at - page.value) < 0.999;
+    const near = Math.abs(at - page.value) < 0.999;
     const moved = { transform: [{ translateX: (at - page.value) * width.value }] };
     // On web a hidden tab also leaves the accessibility tree, and keeps its scroll position.
     // `inherit` lets a hidden screen hide its current tab too.
     return Platform.OS === "web"
-      ? { ...moved, visibility: (shown ? "inherit" : "hidden") as "visible" }
-      : { ...moved, opacity: shown ? 1 : 0 };
+      ? { ...moved, visibility: (near ? "inherit" : "hidden") as "visible" }
+      : { ...moved, opacity: near ? 1 : 0 };
   });
   return (
     <Animated.View
@@ -149,7 +152,9 @@ function Page({ at, current, page, width, report, children }: { at: number; curr
       aria-hidden={!current}
       style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, style]}
     >
-      <OpenEditors.Provider value={editing}>{children}</OpenEditors.Provider>
+      <TabShown.Provider value={shown}>
+        <OpenEditors.Provider value={editing}>{children}</OpenEditors.Provider>
+      </TabShown.Provider>
     </Animated.View>
   );
 }

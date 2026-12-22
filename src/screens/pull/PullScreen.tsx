@@ -170,6 +170,7 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
           pager={pager}
           count={TABS.length}
           enabled={!reading && !keyboard && sheet === null}
+          covered={reading}
           onDrag={() => setTopHidden(false)}
           onSwipe={(at) => navigate(pullHref(pull.id, TABS[at]!.view))}
         >
