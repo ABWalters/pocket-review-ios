@@ -1,0 +1,52 @@
+// What the app reads from GitHub. The live client and the demo data both implement it, so no
+// screen knows which one it talks to. Nothing here writes to GitHub.
+import type { ArtifactDocument, ArtifactList } from "../domain/artifact.ts";
+import type { PullRequest, PullRequestRef, PullRequestSummary } from "../domain/pull-request.ts";
+
+export class GitHubError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface GitHubSource {
+  // Open pull requests you wrote or were asked to review, plus those in the extra repositories.
+  listOpenPulls(extraRepos: readonly string[]): Promise<PullRequestSummary[]>;
+  getPull(ref: PullRequestRef): Promise<PullRequest>;
+  getFileText(ref: PullRequestRef, sha: string, path: string): Promise<string>;
+  // Newest first. `available` is false when GitHub does not let this token read artifacts.
+  listArtifacts(
+    ref: PullRequestRef,
+    headSha: string,
+    trusted: readonly string[],
+  ): Promise<ArtifactList>;
+  getArtifact(
+    ref: PullRequestRef,
+    number: number,
+    headSha: string,
+    trusted: readonly string[],
+  ): Promise<ArtifactDocument>;
+}
+
+// A user-facing reason for a failed load. Never includes the token or a response body.
+export function describeError(error: unknown): string {
+  if (!(error instanceof GitHubError)) {
+    return "Something went wrong. Try again.";
+  }
+  switch (error.status) {
+    case 0:
+      return "No answer from GitHub. Check your connection.";
+    case 401:
+      return "GitHub refused the token. Check it in Settings.";
+    case 403:
+    case 429:
+      return "GitHub refused the request: a missing permission or a rate limit. Try again later.";
+    case 404:
+      return "Not found, or your token cannot see it.";
+    default:
+      return `GitHub answered HTTP ${error.status}.`;
+  }
+}
