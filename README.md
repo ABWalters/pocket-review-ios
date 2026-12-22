@@ -1,4 +1,4 @@
-# Pocket Review
+# Readthrough
 
 Read open GitHub pull requests on a phone, leave comments, and copy them for a coding agent. One
 Expo (React Native) codebase runs on iOS and the web. There is no server: the app calls the GitHub
@@ -127,12 +127,7 @@ Owner setup, once:
 
 The Expo GitHub connection (EAS Workflows) is no longer used by this repository.
 
-For TestFlight or development builds later: give each build profile in `eas.json` a channel
-(`preview`, `production`), and give those builds the `fingerprint` runtime version while the Expo Go
-channel keeps `sdkVersion` (an `app.config.js` can choose by environment variable). JavaScript and
-asset changes can ship as updates. A new native build is needed for an Expo SDK upgrade, a native
-module added or changed, or native settings in `app.json` (permissions, plugins, icon, bundle
-identifier).
+Runtime versions: store builds use the app version (`runtimeVersion` is `appVersion` in `app.json`), so an update reaches only builds with the same version. Expo Go needs the SDK runtime, so `app.config.js` switches to `sdkVersion` only when `READTHROUGH_EXPO_GO=1` is set. The CI publish sets it. A native change needs a new build; see [TestFlight](#testflight).
 
 ## CI
 
@@ -142,7 +137,7 @@ identifier).
 - **web** (Linux, also on pull requests): dependency check, typecheck, unit tests, web export,
   Playwright.
 - **publish** (Linux, pushes and manual runs on `main` only, after **web**): `eas update` to the
-  `expo-go` channel. Runs are queued, not cancelled, so a running publish finishes and a newer one
+  `expo-go` channel, with `READTHROUGH_EXPO_GO=1` so Expo Go gets its SDK runtime. Runs are queued, not cancelled, so a running publish finishes and a newer one
   publishes after it. An older waiting run is replaced. A run whose commit is no longer the newest on
   `main` skips the publish, so an old re-run cannot overwrite a newer update.
 - **ios** (Apple silicon macOS): `expo prebuild`, a Release device build with signing off, an
@@ -152,26 +147,39 @@ identifier).
 Rapid pushes to the same branch cancel the older **web** and **ios** runs, including a macOS build
 in progress. A newer run replaces it. **publish** is not cancelled this way.
 
-## Later: signing and TestFlight
+## TestFlight
 
-Not set up. You will need:
+The `production` profile in [`eas.json`](eas.json) builds the store version. EAS raises the iOS build
+number on each build, so it is stored on Expo's servers (`appVersionSource: remote`). The bundle
+identifier is `dev.readthrough.app`. The app version is `1.0.0` in `app.json`.
 
-1. An Apple Developer Program membership.
-2. Your own bundle identifier: change `ios.bundleIdentifier` (and `android.package`) in
-   `app.json`; `com.example.pocketreview` is a placeholder. The CI checks name it too.
-3. An app record in App Store Connect.
+Owner steps for the first upload, once:
 
-Then choose one route:
+1. Have an Apple Developer Program membership, and be ready to sign in with its Apple ID.
+2. Merge this change to `main`. Nothing has to be committed, because EAS builds the files on disk. Merging first keeps the build the same as `main`.
+3. From the repository root, run:
 
-- **EAS:** `npx eas-cli build --platform ios` and `npx eas-cli submit --platform ios`. Needs an
-  Expo account; EAS can create and hold the certificate and profile. From CI, add an `EXPO_TOKEN`
-  secret.
-- **GitHub Actions only:** sign the archive with `xcodebuild` and upload it with an App Store
-  Connect API key. Suggested secrets, in a protected environment: `IOS_DIST_CERT_P12_BASE64`,
-  `IOS_DIST_CERT_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `APPLE_TEAM_ID`, `ASC_API_KEY_ID`,
-  `ASC_API_ISSUER_ID`, `ASC_API_KEY_P8_BASE64`.
+   ```sh
+   npx testflight --profile production
+   ```
 
-Also replace the placeholder icon in `assets/` and increase `ios.buildNumber` for each upload.
+   `npx testflight` runs `npx eas-cli@latest build -p ios --submit`, so the flags after it are passed to EAS. Run `npx eas-cli@latest login` first if you are not signed in to the Expo account that owns the project.
+
+What the first run asks, in order. This is from the EAS CLI prompts; the run itself was not tried here:
+
+- Expo sign-in, if needed. Then the Apple ID, password and two-factor code.
+- Whether EAS should create and keep the iOS distribution certificate and provisioning profile. Answer yes.
+- If the App Store Connect app does not exist: the app name (`Readthrough`), a SKU (any unique text, for example `readthrough-ios`) and the language. The bundle ID must be `dev.readthrough.app`.
+
+The build runs on EAS servers, then the file is sent to App Store Connect. After Apple finishes processing it, add testers under **TestFlight** in App Store Connect.
+
+Updates, for JavaScript and asset changes only:
+
+```sh
+eas update --channel production --environment production --message "what changed"
+```
+
+An update reaches only production builds with the same app version (`1.0.0`). Bump `expo.version` in `app.json` and make a new build when native code changes: an Expo module, a plugin, a permission, the icon or the bundle ID.
 
 ## Licence
 

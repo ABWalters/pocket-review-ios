@@ -77,6 +77,8 @@ jobs:
         if: steps.fresh.outputs.newest == 'true'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          # Expo Go needs the SDK runtime (see app.config.js). Store builds never set this.
+          READTHROUGH_EXPO_GO: "1"
         run: |
           set -euo pipefail
           if [ -z "$EXPO_TOKEN" ]; then
@@ -135,7 +137,7 @@ jobs:
           unzip -q build/PocketReview-unsigned.ipa -d build/check
           app="build/check/Payload/$SCHEME.app"
           value() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
-          test "$(value CFBundleIdentifier)" = com.example.pocketreview
+          test "$(value CFBundleIdentifier)" = dev.readthrough.app
           echo "version $(value CFBundleShortVersionString), minimum iOS $(value MinimumOSVersion)"
           binary="$app/$(value CFBundleExecutable)"
           test "$(lipo -archs "$binary")" = arm64
@@ -170,7 +172,7 @@ jobs:
           mkdir -p build/screenshots
           shoot() {
             name=$1; shift
-            xcrun simctl launch --terminate-running-process "$device" com.example.pocketreview "$@"
+            xcrun simctl launch --terminate-running-process "$device" dev.readthrough.app "$@"
             sleep 20
             xcrun simctl io "$device" screenshot "build/screenshots/$name.png"
           }
