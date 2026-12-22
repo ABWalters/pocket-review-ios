@@ -70,7 +70,7 @@ jobs:
           if [ "$newest" = "$GITHUB_SHA" ]; then
             echo "newest=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice title=Expo Go update skipped::This commit is no longer the newest on main."
+            echo "::notice title=Expo Go update skipped::Not the newest commit on main."
             echo "newest=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Publish to the Expo Go channel
