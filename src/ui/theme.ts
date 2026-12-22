@@ -21,7 +21,9 @@ export const c = {
   delFg: '#a11d22',
   addBar: '#1f7a3a',
   delBar: '#cf3a3f',
-  reflowBg: '#f6f6f6',
+  // Changes that carry no new meaning.
+  quietBg: '#f6f6f6',
+  quietBar: '#c9c9c9',
   // Darker syntax colours, so code stays readable on the tints.
   diffKeyword: '#1f47b0',
   diffString: '#2f4d39',

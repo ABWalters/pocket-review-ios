@@ -13,7 +13,10 @@ reader and a sandboxed HTML viewer for artifacts; and voice comments.
 Added lines have a solid edge bar and `+`, removed lines a striped bar and `−`, and the changed words
 are highlighted. In Markdown and other prose, an old and a new paragraph that are alike share one
 row with tracked changes; the lower, red line number selects the removed lines. **View settings**
-can show them apart. All of it is worked out on the device from the patch text.
+can show them apart. Changes that only move whitespace or line breaks are dimmed (in Python, YAML
+and other files where spacing matters, only trailing spaces count), moved blocks are marked, and
+import-only and lock file hunks start folded. All of it is worked out on the device from the patch
+text.
 
 ## Set up
 

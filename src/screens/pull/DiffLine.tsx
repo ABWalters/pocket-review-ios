@@ -17,20 +17,21 @@ const NAME = { context: "Line", add: "Added line", del: "Removed line", mod: "Ch
 const textSelected = () =>
   Platform.OS === "web" && (window.getSelection()?.toString() ?? "") !== "";
 
-function Bar({ kind }: { kind: LineRow["kind"] }) {
+function Bar({ kind, quiet }: { kind: LineRow["kind"]; quiet: boolean }) {
+  const [added, removed] = quiet ? [c.quietBar, c.quietBar] : [c.addBar, c.delBar];
   const solid = (color: string) => <View style={{ flex: 1, backgroundColor: color }} />;
   return (
     <View testID={`bar-${kind}`} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: BAR, flexDirection: "row", overflow: "hidden" }}>
-      {kind === "add" && solid(c.addBar)}
+      {kind === "add" && solid(added)}
       {kind === "del" && (
         <Svg width={BAR} height="100%">
-          <Line x1={BAR / 2} y1="0" x2={BAR / 2} y2="100%" stroke={c.delBar} strokeWidth={BAR} strokeDasharray="2 2" />
+          <Line x1={BAR / 2} y1="0" x2={BAR / 2} y2="100%" stroke={removed} strokeWidth={BAR} strokeDasharray="2 2" />
         </Svg>
       )}
       {kind === "mod" && (
         <>
-          {solid(c.delBar)}
-          {solid(c.addBar)}
+          {solid(removed)}
+          {solid(added)}
         </>
       )}
     </View>
@@ -57,9 +58,12 @@ export function DiffLine({
   onTap: (side: LineSide, line: number, endLine: number) => void;
 }) {
   const size = TEXT_SIZE[settings.textSize];
-  const kind = row.reflow ? "context" : row.kind;
-  const bg = row.reflow ? c.reflowBg : kind === "add" ? c.addBg : kind === "del" ? c.delBg : c.bg;
-  const fg = kind === "add" ? c.addFg : kind === "del" ? c.delFg : c.diffQuiet;
+  const quiet = !!row.quiet;
+  // A re-wrapped paragraph shows its new text only, with nothing marked as changed.
+  const rewrap = quiet && row.kind === "mod";
+  const kind = rewrap ? "context" : row.kind;
+  const bg = quiet ? c.quietBg : kind === "add" ? c.addBg : kind === "del" ? c.delBg : c.bg;
+  const fg = quiet ? c.muted : kind === "add" ? c.addFg : kind === "del" ? c.delFg : c.diffQuiet;
   const on = selects(selected, row.side, row.line, row.endLine);
   const oldOn = !!row.old && selects(selected, "deletions", row.old.line, row.old.endLine);
   const press = (side: LineSide, from: number, to: number) => () => {
@@ -77,13 +81,13 @@ export function DiffLine({
   const range = row.endLine > row.line ? `s ${row.line} to ${row.endLine}` : ` ${row.line}`;
   return (
     <View style={{ flexDirection: "row", backgroundColor: bg }}>
-      <Bar kind={kind} />
+      <Bar kind={kind} quiet={quiet} />
       {settings.lineNumbers && (
         <View style={{ width: 34, marginLeft: BAR }}>
           <Pressable accessible={false} onPress={press(row.side, row.line, row.endLine)}>
             {number(row.line, on, fg)}
           </Pressable>
-          {row.old && !row.reflow && (
+          {row.old && !rewrap && (
             // The removed lines behind a merged row keep their own numbers and can be commented.
             <Pressable
               testID={`line-${path}-deletions-${row.old.line}`}
@@ -113,7 +117,8 @@ export function DiffLine({
           text={row.text}
           path={path}
           size={size}
-          marks={row.reflow ? undefined : row.marks}
+          marks={quiet ? undefined : row.marks}
+          quiet={quiet}
           tracked={row.kind === "mod"}
           style={[{ paddingRight: 8 }, settings.wrap ? { flex: 1, flexShrink: 1 } : null, Platform.OS === "web" && ({ whiteSpace: settings.wrap ? "pre-wrap" : "pre", wordBreak: "break-word" } as object)]}
         />

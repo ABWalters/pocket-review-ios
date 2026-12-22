@@ -21,6 +21,7 @@ export function Code({
   size = 12.5,
   marks = NONE,
   tracked = false,
+  quiet = false,
   style,
 }: {
   text: string;
@@ -29,6 +30,7 @@ export function Code({
   marks?: readonly Mark[];
   // Old and new words share this line: strike the old and underline the new.
   tracked?: boolean;
+  quiet?: boolean;
   style?: StyleProp<TextStyle>;
 }) {
   const marked = (type: Mark["type"]): TextStyle => ({
@@ -38,7 +40,7 @@ export function Code({
   return (
     <Text style={[{ fontFamily: font.mono, fontVariant: monoFeatures, fontSize: size, lineHeight: size * 1.55, color: c.fg }, style]}>
       {text === "" ? " " : segments(tokenize(text, path), marks).map((part, index) => (
-        <Text key={index} style={[{ color: COLOR[part.kind] }, part.mark && marked(part.mark)]}>
+        <Text key={index} style={[{ color: quiet ? c.muted : COLOR[part.kind] }, part.mark && marked(part.mark)]}>
           {part.text}
         </Text>
       ))}

@@ -39,14 +39,14 @@ it("merges a re-wrapped and edited paragraph into one row with both line spans",
   expect(rest).toEqual([]);
   expect(row).toMatchObject({ kind: "mod", line: 8, endLine: 10, old: { line: 5, endLine: 6 } });
   expect(marked(row!)).toEqual(["del:once", "ins:six times"]);
-  expect(row!.reflow).toBe(false);
+  expect(row!.quiet).toBeUndefined();
   // Without the merge, every line keeps its own row and number.
   expect(linesOf(patch, { prose: true }).map((r) => r.line)).toEqual([5, 6, 8, 9, 10]);
 });
 
 it("says when only the wrapping changed", () => {
   const [row] = linesOf("@@ -1,2 +1 @@\n-one two\n-three\n+one two three\n", { prose: true, merge: true });
-  expect(row).toMatchObject({ kind: "mod", reflow: true, marks: [] });
+  expect(row).toMatchObject({ kind: "mod", quiet: "spacing", marks: [] });
 });
 
 it("never joins list items or lines inside a code fence", () => {
