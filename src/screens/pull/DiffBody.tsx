@@ -2,7 +2,7 @@
 // composer under the selection. A tap anywhere on a line selects it; a second tap extends.
 import type { ViewRef } from "../../ui/refs.ts";
 import { memo, useMemo } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { diffRows } from "../../domain/diff-rows.ts";
 import { locationOf, type Draft, type DraftKind, type LineSide } from "../../domain/draft.ts";
 import type { SelectedLineRange } from "../../domain/range.ts";
@@ -12,6 +12,7 @@ import { TEXT_SIZE } from "../../domain/view-settings.ts";
 import { Code } from "../../ui/Code.tsx";
 import { monoFeatures } from "../../ui/theme.ts";
 import { type } from "../../ui/common.tsx";
+import { SideScroller } from "../../ui/SideScroller.tsx";
 import { Composer } from "../../ui/Composer.tsx";
 import { NoteItem } from "../../ui/NoteItem.tsx";
 import { c, font } from "../../ui/theme.ts";
@@ -107,5 +108,5 @@ export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
       })}
     </View>
   );
-  return settings.wrap ? content : <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>{content}</ScrollView>;
+  return settings.wrap ? content : <SideScroller contentContainerStyle={{ flexGrow: 1 }}>{content}</SideScroller>;
 });

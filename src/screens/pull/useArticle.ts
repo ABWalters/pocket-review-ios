@@ -88,8 +88,8 @@ export function useArticle(
     }, 120);
   };
 
-  const scrollBy = (delta: number) =>
-    scroll.current?.scrollTo({ y: Math.max(0, offset.current + delta), animated: true });
+  const scrollBy = (delta: number, animated = true) =>
+    scroll.current?.scrollTo({ y: Math.max(0, offset.current + delta), animated });
 
   return {
     scroll,
@@ -115,10 +115,10 @@ export function useArticle(
       const target = tops[targetHunk(tops, line, direction)];
       if (target !== undefined) scrollBy(target - line);
     },
-    async toFile(path: string) {
+    async toFile(path: string, animated = true) {
       setMounted((current) => new Set([...current, path]));
       const top = await topOf(cards.current.get(path));
-      if (top !== null) scrollBy(top - latest.current.topInset - 8);
+      if (top !== null) scrollBy(top - latest.current.topInset - 8, animated);
     },
   };
 }

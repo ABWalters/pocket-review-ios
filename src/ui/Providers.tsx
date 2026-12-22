@@ -1,6 +1,7 @@
 // What every screen needs on every platform: fonts, safe areas and the app state.
 import type { ReactNode } from "react";
 import { useFonts } from "expo-font";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
@@ -22,9 +23,11 @@ export function Providers({ children }: { children: ReactNode }) {
   });
   if (!fontsReady) return null;
   return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <AppProvider>{children}</AppProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <AppProvider>{children}</AppProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

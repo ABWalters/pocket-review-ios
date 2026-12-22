@@ -1,6 +1,7 @@
 // The note form: the text, Change or Ask, the mic, Cancel and Add. Change is the default.
 import { useRef, useState } from "react";
 import { Keyboard, Text, TextInput, View } from "react-native";
+import { useOpenEditor } from "./tab.ts";
 import { CircleQuestionMark, Mic, MicOff, Pencil } from "lucide-react-native";
 import type { DraftKind } from "../domain/draft.ts";
 import { fromVoiceLabel, insertAtCursor } from "../domain/voice.ts";
@@ -38,6 +39,7 @@ export function Composer({
   // File and symbol names that help speech-to-text spell code words.
   voicePrompt?: string;
 }) {
+  useOpenEditor();
   const { openaiKey } = useApp();
   const [kind, setKind] = useState(initialKind);
   const [body, setBody] = useState(initialBody);
