@@ -87,6 +87,25 @@ once on the computer and sign in inside Expo Go. Then pick one:
 | Both on a tailnet (VPN) | `REACT_NATIVE_PACKAGER_HOSTNAME=<computer's tailnet IP> npx expo start` | Advertises that address in the QR code. Not tried here. |
 | Anything else | `npx expo start --tunnel` | Public tunnel through Expo; slower reloads. |
 
+### Expo Go without a running computer
+
+[`eas-update.yml`](.github/workflows/eas-update.yml) publishes each push to `main` as an update that
+Expo Go can open. It does nothing until both of these exist:
+
+1. An Expo project: `npx eas-cli@latest login`, then `npx eas-cli@latest init`, and commit the
+   change to `app.json`. The project ID and owner name it adds are not secrets.
+2. An access token from [expo.dev](https://expo.dev/settings/access-tokens), stored with
+   `gh secret set EXPO_TOKEN` (paste it at the prompt).
+
+Then run the workflow once. Its summary shows the `exp://u.expo.dev/...` link. Expo Go opens it only
+when signed in to the account (or an organisation member) that owns the project.
+
+For TestFlight or development builds later: give each build profile in `eas.json` a channel
+(`preview`, `production`), set `runtimeVersion` in `app.json` to `{"policy": "fingerprint"}`, and
+publish to those channels. JavaScript and asset changes can ship as updates. A new native build is
+needed for an Expo SDK upgrade, a native module added or changed, or native settings in `app.json`
+(permissions, plugins, icon, bundle identifier).
+
 ## CI
 
 [`build.yml`](.github/workflows/build.yml) has two jobs. Neither uses secrets or an Apple account.
