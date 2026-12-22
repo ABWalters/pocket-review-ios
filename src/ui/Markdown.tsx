@@ -11,7 +11,7 @@ import { resolveReferences } from "../domain/markdown.ts";
 import { AssetMedia } from "./AssetMedia";
 import { Code } from "./Code.tsx";
 import { openUrl, type } from "./common.tsx";
-import { c, font } from "./theme.ts";
+import { c, font, monoFeatures } from "./theme.ts";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
@@ -35,7 +35,7 @@ function inline(node: Nodes, key: number): ReactNode {
       return <Text key={key} style={{ textDecorationLine: "line-through" }}>{kids()}</Text>;
     case "inlineCode":
       return (
-        <Text key={key} style={{ fontFamily: font.mono, fontSize: 13, backgroundColor: c.track }}>
+        <Text key={key} style={{ fontFamily: font.mono, fontVariant: monoFeatures, fontSize: 13, backgroundColor: c.track }}>
           {node.value}
         </Text>
       );

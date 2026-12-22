@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { Check, Search } from "lucide-react-native";
 import { shadow } from "./shadow.ts";
-import { c, font } from "./theme.ts";
+import { c, font, monoFeatures } from "./theme.ts";
 
 export const type = StyleSheet.create({
   display: { fontFamily: font.uiBold, fontSize: 40, lineHeight: 41, letterSpacing: -1.4, color: c.fg },
@@ -24,9 +24,10 @@ export const type = StyleSheet.create({
   ui: { fontFamily: font.ui, fontSize: 13, lineHeight: 17, color: c.fg2 },
   uiMedium: { fontFamily: font.uiMedium, fontSize: 13, lineHeight: 17, color: c.fg },
   small: { fontFamily: font.ui, fontSize: 12, lineHeight: 16, color: c.muted },
-  meta: { fontFamily: font.mono, fontSize: 11, lineHeight: 15, color: c.muted },
+  meta: { fontFamily: font.mono, fontVariant: monoFeatures, fontSize: 11, lineHeight: 15, color: c.muted },
   eyebrow: {
     fontFamily: font.mono,
+    fontVariant: monoFeatures,
     fontSize: 11,
     lineHeight: 15,
     letterSpacing: 0.9,
