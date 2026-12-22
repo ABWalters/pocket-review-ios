@@ -45,7 +45,7 @@ test("swipes through the tabs in order, without wrapping round", async ({ page }
   await expect(selected(page)).toHaveAccessibleName(/^Overview/);
   await right(page);
   await expect(selected(page)).toHaveAccessibleName(/^Overview/);
-  for (const tab of ["Changes", "Artifacts", "Notes", "Notes"]) {
+  for (const tab of ["Changes", "Artifacts", "Comments", "Comments"]) {
     await left(page);
     await expect(selected(page)).toHaveAccessibleName(new RegExp(`^${tab}`));
   }
@@ -60,7 +60,7 @@ test("the next tab and the highlight follow the finger, and a short drag goes ba
   const highlight = page.getByTestId("tab-highlight");
   const start = (await highlight.boundingBox()).x;
   await swipe(page, { x: 320, y: 500 }, -90, 0, async () => {
-    await expect(page.getByText("Collapse all")).toBeVisible();
+    await expect(page.getByTestId("line-src/retry.ts-additions-2")).toBeVisible();
     expect((await highlight.boundingBox()).x).toBeGreaterThan(start + 8);
     await page.screenshot({ path: "test-results/shots/23-mid-swipe.png" });
   });
@@ -95,17 +95,13 @@ test("leaves taps, line ranges, sheets, the composer and the screen edge alone",
   const line = (number) => page.getByTestId(`line-src/retry.ts-additions-${number}`);
   await line(2).tap();
   await line(4).tap();
-  const range = page.getByRole("button", { name: "Clear selection, Lines 2–4" });
+  const range = page.getByText("Comment on lines 2–4");
   await expect(range).toBeVisible();
-  await left(page);
-  await right(page);
-  await expect(range).toBeVisible();
-
-  await page.getByRole("button", { name: "Add note on selection" }).click();
+  // The open composer keeps sideways swipes for itself.
   await left(page);
   await expect(selected(page)).toHaveAccessibleName(/^Changes/);
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await range.click();
+  await expect(range).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
   await page.getByRole("button", { name: /^Files,/ }).click();
   await left(page);
@@ -114,11 +110,10 @@ test("leaves taps, line ranges, sheets, the composer and the screen edge alone",
 
   // An editor of a saved note, too.
   await line(2).tap();
-  await page.getByRole("button", { name: "Add note on selection" }).click();
-  await page.getByRole("textbox", { name: "Note text" }).fill("Cap it.");
+  await page.getByRole("textbox", { name: "Comment text" }).fill("Cap it.");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("textbox", { name: "Note text" }).blur();
+  await page.getByRole("textbox", { name: "Comment text" }).blur();
   await left(page);
   await expect(selected(page)).toHaveAccessibleName(/^Changes/);
   await page.getByRole("button", { name: "Cancel" }).click();

@@ -115,10 +115,17 @@ export function useArticle(
       const target = tops[targetHunk(tops, line, direction)];
       if (target !== undefined) scrollBy(target - line);
     },
-    async toFile(path: string, animated = true) {
+    // The file under the pinned header and how far the reader is into it, or null.
+    async spot() {
+      const { pinned } = position;
+      const top = pinned ? await topOf(cards.current.get(pinned)) : null;
+      return top === null ? null : { path: pinned, past: latest.current.topInset - top };
+    },
+    // `past` returns to a spot inside the file instead of its header.
+    async toFile(path: string, animated = true, past?: number) {
       setMounted((current) => new Set([...current, path]));
       const top = await topOf(cards.current.get(path));
-      if (top !== null) scrollBy(top - latest.current.topInset - 8, animated);
+      if (top !== null) scrollBy(top - latest.current.topInset + (past ?? -8), animated);
     },
   };
 }

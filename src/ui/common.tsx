@@ -83,8 +83,12 @@ export function IconButton({
   pressed,
   disabled,
   style,
+  hint,
+  onLongPress,
 }: {
   label: string;
+  hint?: string;
+  onLongPress?: () => void;
   onPress: () => void;
   children: ReactNode;
   pressed?: boolean;
@@ -95,6 +99,8 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
+      onLongPress={onLongPress}
       aria-pressed={pressed}
       aria-disabled={disabled}
       disabled={disabled}

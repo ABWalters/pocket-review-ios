@@ -21,10 +21,11 @@ import { FileHeader } from "./FileHeader.tsx";
 import { FilesSheet } from "./FilesSheet.tsx";
 import { Notes } from "./Notes.tsx";
 import { Overview } from "./Overview.tsx";
-import { FiltersSheet, ViewSheet } from "./SettingsSheets.tsx";
+import { ViewSheet } from "./SettingsSheets.tsx";
 import { TabPager, usePager } from "./TabPager.tsx";
 import { TABS, TOP_ROW, TopRow } from "./TopRow.tsx";
 import { useArticle } from "./useArticle.ts";
+import { useFold } from "./useFold.ts";
 import { useKeyboardOpen } from "../../platform/keyboard";
 import { useReview } from "./useReview.ts";
 import { ArrowLeft } from "lucide-react-native";
@@ -65,13 +66,14 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
   const artifacts = useResource(app.source, `artifacts:${pull.id}:${pull.headSha}:${app.trusted.join()}`, () =>
     app.source.listArtifacts(review.ref, pull.headSha, app.trusted),
   );
-  const [sheet, setSheet] = useState<"files" | "filters" | "view" | null>(null);
+  const [sheet, setSheet] = useState<"files" | "view" | null>(null);
   const [topHidden, setTopHidden] = useState(false);
   // Where each tab was last scrolled to, to tell which way it is going.
   const lastY = useRef<Partial<Record<PullView, number>>>({});
   const keyboard = useKeyboardOpen();
   const inset = insets.top + (topHidden ? 0 : TOP_ROW);
   const article = useArticle(review.shown, review.collapsed, inset);
+  const fold = useFold(review, article);
   const target = useRef<string | null>(null);
 
   const index = TABS.findIndex((tab) => tab.view === view);
@@ -216,13 +218,12 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
             hunk={{ current: article.position.hunk, count: article.position.hunks }}
             onStep={(direction) => void article.step(direction)}
             onFiles={() => setSheet("files")}
-            onFilters={() => setSheet("filters")}
+            fold={fold}
           />
         )}
         {sheet === "files" && (
-          <FilesSheet review={review} current={article.position.path} onOpen={openFile} onClose={() => setSheet(null)} />
+          <FilesSheet review={review} fold={fold} current={article.position.path} onOpen={openFile} onClose={() => { Keyboard.dismiss(); setSheet(null); }} />
         )}
-        {sheet === "filters" && <FiltersSheet review={review} onClose={() => { Keyboard.dismiss(); setSheet(null); }} />}
         {sheet === "view" && <ViewSheet onClose={() => setSheet(null)} />}
       </View>
       {reading && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeFilterCount,
-  filtersLabel,
+  filesLabel,
   filterSummary,
   groupFiles,
   hiddenLabel,
@@ -133,7 +133,7 @@ describe("active filters", () => {
   });
 
   it("names the filter button for screen readers", () => {
-    expect(filtersLabel(0)).toBe("Filters");
-    expect(filtersLabel(3)).toBe("Filters, 3 active");
+    expect(filesLabel(1, 4, 0)).toBe("Files, 1 of 4 viewed");
+    expect(filesLabel(1, 4, 3)).toBe("Files, 1 of 4 viewed, 3 filters on");
   });
 });

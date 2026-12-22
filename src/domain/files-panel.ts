@@ -61,9 +61,10 @@ export function activeFilterCount(filters: FilterState): number {
   return filters.chips.length + (filters.query.trim() === "" ? 0 : 1);
 }
 
-// The filter button's name for screen readers: "Filters", or "Filters, 2 active".
-export function filtersLabel(count: number): string {
-  return count === 0 ? "Filters" : `Filters, ${count} active`;
+// The Files button's name for screen readers. It also tells that filters are on.
+export function filesLabel(viewed: number, total: number, filters: number): string {
+  const on = filters === 0 ? "" : `, ${filters} ${filters === 1 ? "filter" : "filters"} on`;
+  return `Files, ${viewed} of ${total} viewed${on}`;
 }
 
 // What the filter bar says is on, e.g. "Unviewed, No tests" or `Path "retry"`.

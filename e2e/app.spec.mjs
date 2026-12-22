@@ -16,6 +16,16 @@ test.beforeEach(async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 });
 
+// A finger held in place, as the browser reports it.
+async function hold(page, target) {
+  const box = await target.boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await page.waitForTimeout(700);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
 const line = (page, side, number) => page.getByTestId(`line-src/retry.ts-${side}-${number}`);
 
 // A tap on a line opens its comment composer at once, so the text goes straight in.
@@ -106,8 +116,6 @@ test("files sheet, filters, viewed, hunks and view settings", async ({ page }) =
   await shot(page, "08-files-list");
   await page.getByRole("button", { name: "Tree" }).click();
   await shot(page, "09-files-tree");
-  await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Filters" }).click();
   await page.getByRole("button", { name: "Unviewed" }).click();
   await shot(page, "10-filters");
   await page.getByRole("button", { name: "Done" }).click();
@@ -284,3 +292,61 @@ test("opens a deep link on its tab, with the highlight under it", async ({ page 
   await expect.poll(() => under(changes)).toBeLessThan(2);
   await expect(page).toHaveURL(/#\/pr\/acme~widgets~12\/changes$/);
 });
+
+test("one button folds and unfolds, and holding it offers Collapse viewed", async ({ page }) => {
+  await page.goto(`${PR}/changes`);
+  await expect(line(page, "additions", 2)).toBeVisible();
+  await page.getByRole("button", { name: "Collapse all files" }).click();
+  await expect(line(page, "additions", 2)).toBeHidden();
+  await page.getByRole("button", { name: "Expand all files" }).click();
+  await expect(line(page, "additions", 2)).toBeVisible();
+
+  // A viewed file that was opened again is the case "Collapse viewed" is for.
+  await page.getByRole("checkbox", { name: "Viewed src/retry.ts" }).first().click();
+  await page.getByRole("button", { name: /^Files,/ }).click();
+  await page.getByRole("button", { name: "Expand all", exact: true }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(line(page, "additions", 2)).toBeVisible();
+  await hold(page, page.getByRole("button", { name: "Collapse all files" }));
+  await shot(page, "24-fold-menu");
+  await page.getByRole("menuitem", { name: /Collapse viewed/ }).click();
+  await expect(line(page, "additions", 2)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Collapse all files" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+for (const width of [320, 360, 390, 430]) {
+  test(`the reading tools fit ${width} px with 44 px targets`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(`${PR}/changes`);
+    const pill = page.getByRole("toolbar", { name: "Reading tools" });
+    const fits = async (name) => {
+      await shot(page, `25-pill-${width}-${name}`);
+      const box = await pill.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(12);
+      expect(box.x + box.width).toBeLessThanOrEqual(width - 11);
+      for (const button of await pill.getByRole("button").all()) {
+        const target = await button.boundingBox();
+        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(43.5);
+      }
+    };
+    await expect(line(page, "additions", 2)).toBeVisible();
+    await fits("empty");
+    await line(page, "additions", 2).click();
+    await addComment(page, "One.");
+    // An unsent comment, comments, a filter and Viewed marks: the fullest the tools get.
+    await line(page, "additions", 4).click();
+    await commentText(page).fill("Held.");
+    await line(page, "additions", 4).click();
+    await page.getByRole("button", { name: /^Files,/ }).click();
+    await page.getByRole("button", { name: "No tests" }).click();
+    await shot(page, `26-files-${width}`);
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("filter-dot")).toBeVisible();
+    await fits("full");
+    await pill.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("copied");
+    await fits("copied");
+    expect(errors).toEqual([]);
+  });
+}
