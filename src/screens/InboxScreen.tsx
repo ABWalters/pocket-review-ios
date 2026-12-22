@@ -1,107 +1,144 @@
-// The PR inbox: a header with the count, then one tappable row per open PR.
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { PullRequest } from '../data';
-import { c, font } from '../theme';
+// The open pull requests, newest first, 20 at a time, with the repository filter.
+import { useState } from "react";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ListFilter, RefreshCw, Settings, X } from "lucide-react-native";
+import { pageOfPulls, type PullPage } from "../domain/pull-page.ts";
+import { splitTokens } from "../domain/repo-filter.ts";
+import { listHref, pullHref } from "../domain/route.ts";
+import { timeAgo } from "../domain/time.ts";
+import { describeError } from "../github/source.ts";
+import { useApp } from "../state/app.tsx";
+import { useResource } from "../state/resource.ts";
+import { navigate } from "../state/router";
+import { Button, Eyebrow, IconButton, Meta, Notice, Skeleton, type } from "../ui/common.tsx";
+import { c, gutter } from "../ui/theme.ts";
+import { RepoFilterSheet } from "./RepoFilterSheet.tsx";
 
-type Props = { pulls: PullRequest[]; onOpen: (number: number) => void };
-
-export function InboxScreen({ pulls, onOpen }: Props) {
+export function InboxScreen({ repos }: { repos: readonly string[] }) {
+  const app = useApp();
   const insets = useSafeAreaInsets();
-  return (
-    <View testID="inbox" style={[s.root, { paddingTop: insets.top }]}>
-      <ScrollView contentContainerStyle={[s.content, { paddingBottom: 48 + insets.bottom }]}>
-        <View style={s.header}>
-          <Text style={s.eyebrow}>// Open pull requests</Text>
-          <Text style={s.heading}>{`${pulls.length} to read.`}</Text>
-        </View>
-        {pulls.length === 0 ? (
-          <Text testID="inbox-empty" style={s.empty}>No open pull requests.</Text>
-        ) : (
-          <View style={s.list}>
-            {pulls.map((pr, i) => (
-              <Row key={`${pr.repo}#${pr.number}`} pr={pr} first={i === 0} onPress={onOpen} />
-            ))}
-          </View>
-        )}
-      </ScrollView>
-    </View>
+  const [pages, setPages] = useState(1);
+  const [filtering, setFiltering] = useState(false);
+  const pulls = useResource(app.source, `list:${app.extraRepos.join()}`, () =>
+    app.source.listOpenPulls(app.extraRepos),
   );
-}
+  // The address wins; without one, the saved filter applies.
+  const selected = repos.length > 0 ? repos : app.repoFilter;
+  const page: PullPage | undefined = pulls.data && pageOfPulls(pulls.data, { repos: selected, page: 1 });
+  const items = pulls.data
+    ? Array.from({ length: pages }, (_, i) => pageOfPulls(pulls.data ?? [], { repos: selected, page: i + 1 }).items).flat()
+    : [];
+  const hasMore = page !== undefined && items.length < page.matching;
 
-function Row({
-  pr,
-  first,
-  onPress,
-}: {
-  pr: PullRequest;
-  first: boolean;
-  onPress: (number: number) => void;
-}) {
+  const choose = (next: string[]) => {
+    app.setList("repoFilter", next);
+    setPages(1);
+    navigate(listHref(next));
+  };
+  const tokens = splitTokens(selected, 2);
+
   return (
-    <Pressable
-      testID={`pr-row-${pr.number}`}
-      accessibilityRole="button"
-      onPress={() => onPress(pr.number)}
-      style={[s.row, !first && s.rowDivider]}
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", padding: gutter, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 16 }}
+      refreshControl={<RefreshControl refreshing={pulls.loading && !!pulls.data} onRefresh={pulls.reload} />}
     >
-      <Text style={s.repo}>{`${pr.repo} · #${pr.number}`}</Text>
-      <Text style={s.title}>{pr.title}</Text>
-      <View style={s.chips}>
-        <Chip text={pr.author} />
-        <Chip text={pr.age} />
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flex: 1 }}>
+          <Eyebrow>Open pull requests</Eyebrow>
+        </View>
+        <IconButton label="Refresh" onPress={pulls.reload} disabled={pulls.loading}>
+          <RefreshCw size={18} color={c.fg2} />
+        </IconButton>
+        <IconButton label="Settings" onPress={() => navigate("#/settings")}>
+          <Settings size={20} color={c.fg2} />
+        </IconButton>
       </View>
-    </Pressable>
+      {app.demo && (
+        <Pressable accessibilityRole="button" onPress={() => navigate("#/settings")} style={{ padding: 12, borderRadius: 6, backgroundColor: c.track }}>
+          <Text style={type.ui}>Demo data, all made up. Add a GitHub token in Settings ›</Text>
+        </Pressable>
+      )}
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <Text role="heading" style={[type.display, { flex: 1 }]}>
+          {!page ? "Open pull requests" : selected.length > 0 ? `${page.matching} of ${page.open} to read.` : `${page.open} to read.`}
+        </Text>
+        {page && (
+          <IconButton
+            label={selected.length ? `Filter repositories, ${selected.length} selected` : "Filter repositories"}
+            onPress={() => setFiltering(true)}
+            style={{ borderWidth: 1, borderRadius: 6, borderColor: selected.length ? c.fg : c.line, backgroundColor: selected.length ? c.track : c.bg }}
+          >
+            <ListFilter size={18} color={c.fg} />
+            {selected.length > 0 && (
+              <View style={{ position: "absolute", top: -6, right: -6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: c.btn, alignItems: "center", justifyContent: "center" }}>
+                <Text style={[type.meta, { color: c.btnText }]}>{selected.length}</Text>
+              </View>
+            )}
+          </IconButton>
+        )}
+      </View>
+      {page && selected.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Text style={[type.body, { color: c.muted }]}>
+            From {selected.length} of {page.repos.length} repos
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            {tokens.shown.map((repo) => (
+              <View key={repo} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 10, borderRadius: 22, borderWidth: 1, borderColor: c.line, maxWidth: 220 }}>
+                <Text numberOfLines={1} style={[type.meta, { flexShrink: 1 }]}>{repo}</Text>
+                <IconButton label={`Remove ${repo}`} onPress={() => choose(selected.filter((item) => item !== repo))}>
+                  <X size={14} color={c.fg2} />
+                </IconButton>
+              </View>
+            ))}
+            {tokens.more > 0 && <Text style={type.meta}>+{tokens.more} more</Text>}
+            <Button label="Clear" kind="plain" onPress={() => choose([])} />
+          </View>
+        </View>
+      )}
+      {!pulls.data && pulls.error ? (
+        <Notice title="Could not load pull requests" body={describeError(pulls.error)} action="Try again" onAction={pulls.reload} />
+      ) : !pulls.data ? (
+        <Skeleton rows={9} />
+      ) : null}
+      {page && page.matching === 0 && (
+        <Notice title="No open pull requests" body="Pull requests you wrote or were asked to review show here." action="Refresh" onAction={pulls.reload} />
+      )}
+      {items.length > 0 && (
+        <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 6 }}>
+          {items.map((pull, index) => (
+            <Pressable
+              key={pull.id}
+              testID="pull-row"
+              accessibilityRole="link"
+              onPress={() => navigate(pullHref(pull.id))}
+              style={{ padding: 14, gap: 6, borderTopWidth: index ? 1 : 0, borderTopColor: c.line2 }}
+            >
+              <Text style={type.meta}>
+                {String(index + 1).padStart(2, "0")} · {pull.repo} · #{pull.number}
+              </Text>
+              <Text style={type.subhead}>{pull.title}</Text>
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                <Meta>{pull.author}</Meta>
+                <Meta>{timeAgo(pull.updatedAt)}</Meta>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {hasMore && <Button label="Load more" onPress={() => setPages((n) => n + 1)} />}
+      {filtering && page && (
+        <RepoFilterSheet
+          repos={page.repos}
+          selected={selected}
+          matching={page.matching}
+          total={page.open}
+          onChange={choose}
+          onClose={() => setFiltering(false)}
+        />
+      )}
+    </ScrollView>
   );
 }
-
-function Chip({ text }: { text: string }) {
-  return (
-    <View style={s.chip}>
-      <Text style={s.chipText}>{text}</Text>
-    </View>
-  );
-}
-
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.bg },
-  content: { paddingHorizontal: 12, paddingTop: 24 },
-  header: { gap: 12, marginBottom: 20 },
-  eyebrow: {
-    fontFamily: font.mono,
-    fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 0.88,
-    textTransform: 'uppercase',
-    color: c.muted,
-  },
-  heading: {
-    fontFamily: font.uiBold,
-    fontSize: 40,
-    lineHeight: 41,
-    letterSpacing: -1.4,
-    color: c.fg,
-  },
-  empty: { fontFamily: font.ui, fontSize: 15, color: c.muted },
-  list: { borderWidth: 1, borderColor: c.line, borderRadius: 8, overflow: 'hidden' },
-  row: { paddingHorizontal: 16, paddingVertical: 12, gap: 8, minHeight: 56 },
-  rowDivider: { borderTopWidth: 1, borderTopColor: c.line2 },
-  repo: { fontFamily: font.mono, fontSize: 11, lineHeight: 14, color: c.muted },
-  title: {
-    fontFamily: font.uiSemi,
-    fontSize: 19,
-    lineHeight: 25,
-    letterSpacing: -0.19,
-    color: c.fg,
-  },
-  chips: { flexDirection: 'row', gap: 6 },
-  chip: {
-    borderWidth: 1,
-    borderColor: c.chipLine,
-    borderRadius: 4,
-    backgroundColor: c.chipBg,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-  },
-  chipText: { fontFamily: font.mono, fontSize: 10.5, lineHeight: 14, color: c.chipFg },
-});

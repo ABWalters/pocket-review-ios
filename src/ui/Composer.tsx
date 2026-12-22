@@ -1,0 +1,126 @@
+// The note form: the text, Change or Ask, the mic, Cancel and Add. Change is the default.
+import { useRef, useState } from "react";
+import { Keyboard, Text, TextInput, View } from "react-native";
+import { CircleQuestionMark, Mic, MicOff, Pencil } from "lucide-react-native";
+import type { DraftKind } from "../domain/draft.ts";
+import { fromVoiceLabel, insertAtCursor } from "../domain/voice.ts";
+import { confirmDiscard } from "../platform/dialog";
+import { useApp } from "../state/app.tsx";
+import { Button, IconButton, Segmented, type } from "./common.tsx";
+import { c, font } from "./theme.ts";
+import { useVoiceNote } from "./useVoiceNote.ts";
+import { VoiceDock } from "./VoiceDock.tsx";
+
+const KINDS = [
+  { value: "change" as const, label: "Change", icon: (color: string) => <Pencil size={14} color={color} /> },
+  { value: "ask" as const, label: "Ask", icon: (color: string) => <CircleQuestionMark size={14} color={color} /> },
+];
+
+export function KindToggle({ value, onChange }: { value: DraftKind; onChange: (kind: DraftKind) => void }) {
+  return <Segmented label="Note type" value={value} options={KINDS} onChange={onChange} />;
+}
+
+export function Composer({
+  label,
+  onSubmit,
+  onCancel,
+  initialBody = "",
+  initialKind = "change",
+  submitLabel = "Add",
+  voicePrompt = "",
+}: {
+  label: string;
+  onSubmit: (kind: DraftKind, body: string) => void;
+  onCancel: () => void;
+  initialBody?: string;
+  initialKind?: DraftKind;
+  submitLabel?: string;
+  // File and symbol names that help speech-to-text spell code words.
+  voicePrompt?: string;
+}) {
+  const { openaiKey } = useApp();
+  const [kind, setKind] = useState(initialKind);
+  const [body, setBody] = useState(initialBody);
+  const [error, setError] = useState("");
+  const [dictated, setDictated] = useState<{ before: string; seconds: number } | null>(null);
+  const caret = useRef({ start: initialBody.length, end: initialBody.length });
+  const latest = useRef(body);
+  latest.current = body;
+
+  const voice = useVoiceNote(openaiKey, voicePrompt, (text, seconds) => {
+    const current = latest.current;
+    const start = Math.min(caret.current.start, current.length);
+    const end = Math.min(caret.current.end, current.length);
+    const next = insertAtCursor(current, start, end, text);
+    setBody(next.value);
+    caret.current = { start: next.to, end: next.to };
+    setDictated({ before: current, seconds });
+  });
+  const busy = voice.state.phase === "recording" || voice.state.phase === "transcribing";
+
+  const add = () => {
+    try {
+      onSubmit(kind, body.trim());
+    } catch {
+      setError("Could not save the note. The device storage may be full.");
+    }
+  };
+  const cancel = () => {
+    if (body === initialBody) onCancel();
+    else confirmDiscard("Discard this note?", onCancel);
+  };
+
+  return (
+    <View testID="composer" style={{ gap: 10, padding: 12, backgroundColor: c.surface }}>
+      <Text style={type.eyebrow}>{"// "}{label}</Text>
+      <TextInput
+        multiline
+        autoFocus
+        accessibilityLabel="Note text"
+        value={busy ? "" : body}
+        placeholder={voice.state.phase === "recording" ? "Listening…" : undefined}
+        editable={!busy}
+        onChangeText={(text) => {
+          setBody(text);
+          setDictated(null);
+        }}
+        onSelectionChange={(event) => (caret.current = event.nativeEvent.selection)}
+        textAlignVertical="top"
+        style={{ minHeight: 84, padding: 10, borderWidth: 1, borderColor: c.line, borderRadius: 6, backgroundColor: c.bg, color: c.fg, fontFamily: font.ui, fontSize: 16, lineHeight: 22 }}
+      />
+      {dictated && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={type.small}>{fromVoiceLabel(dictated.seconds)}</Text>
+          <Button
+            label="Undo"
+            kind="plain"
+            onPress={() => {
+              setBody(dictated.before);
+              setDictated(null);
+            }}
+          />
+        </View>
+      )}
+      {error !== "" && <Text role="alert" style={type.small}>{error}</Text>}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <KindToggle value={kind} onChange={setKind} />
+        <IconButton
+          label={openaiKey ? "Dictate a note" : "Voice notes are off"}
+          disabled={busy}
+          onPress={() => {
+            Keyboard.dismiss();
+            void voice.start();
+          }}
+          style={{ borderRadius: 22, backgroundColor: c.track }}
+        >
+          {openaiKey ? <Mic size={18} color={c.fg} /> : <MicOff size={18} color={c.faint} />}
+        </IconButton>
+        <View style={{ flex: 1, flexDirection: "row", justifyContent: "flex-end", gap: 6 }}>
+          <Button label="Cancel" kind="plain" onPress={cancel} />
+          <Button label={submitLabel} kind="primary" disabled={busy || body.trim() === ""} onPress={add} />
+        </View>
+      </View>
+      <VoiceDock voice={voice} />
+    </View>
+  );
+}
