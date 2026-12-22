@@ -34,7 +34,7 @@ export function BottomPill({
   const insets = useSafeAreaInsets();
   const narrow = useWindowDimensions().width < 430;
   const [copy, setCopy] = useState<CopyState>("idle");
-  const { drafts, pull, files, viewedCount, selection, heldDraft } = review;
+  const { drafts, pull, files, viewedCount, composerShown, heldDraft } = review;
   const notes = drafts.length;
   const cta = ctaFor(notes, copy);
   const filterCount = activeFilterCount(review.filters);
@@ -51,7 +51,7 @@ export function BottomPill({
   };
 
   const hair = <View style={{ width: 1, height: 20, backgroundColor: c.line }} />;
-  if (selection !== null) return null;
+  if (reading && composerShown) return null;
   const heldLow = heldDraft ? Math.min(heldDraft.range.start, heldDraft.range.end) : 0;
   const heldHigh = heldDraft ? Math.max(heldDraft.range.start, heldDraft.range.end) : 0;
 

@@ -127,6 +127,11 @@ export function useReview(pull: PullRequest) {
         setSelection(null);
         return;
       }
+      // A tap on the other side starts a new comment rather than extending this one.
+      if (side(range) !== side(current)) {
+        open(path, range);
+        return;
+      }
       setSelection({ path, range });
       const now = draftRef.current;
       if (now && now.path === path) draftRef.current = { ...now, range };
@@ -194,6 +199,9 @@ export function useReview(pull: PullRequest) {
     },
     selection,
     composing: selection !== null,
+    // True when the line composer is on screen: its file is open and not in Preview.
+    composerShown:
+      selection !== null && !collapsed(selection.path) && !previews[selection.path],
     composeText,
     heldDraft,
     setDraftBody,

@@ -139,6 +139,22 @@ test("markdown preview leads back to the diff", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a tap on the other side asks before it moves an unsent comment", async ({ page }) => {
+  await page.goto(`${PR}/changes`);
+  await line(page, "additions", 2).click();
+  await commentText(page).fill("Keep this.");
+  let asked = "";
+  page.once("dialog", (dialog) => {
+    asked = dialog.message();
+    void dialog.dismiss();
+  });
+  await line(page, "deletions", 2).click();
+  await expect.poll(() => asked).toContain("Discard the unsent comment?");
+  await expect(commentText(page)).toHaveValue("Keep this.");
+  await expect(page.getByText(/Comment on line 2$/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("file and general comments, edit and delete", async ({ page }) => {
   await page.goto(`${PR}/changes`);
   await page.getByRole("button", { name: "Comment on this file" }).first().click();
