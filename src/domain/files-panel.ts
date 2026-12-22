@@ -18,7 +18,7 @@ export type Shape = "list" | "tree";
 
 export const CHIPS: readonly { readonly id: Chip; readonly label: string }[] = [
   { id: "unviewed", label: "Unviewed" },
-  { id: "notes", label: "Has notes" },
+  { id: "notes", label: "Has comments" },
   { id: "markdown", label: "Markdown" },
   { id: "no-tests", label: "No tests" },
   { id: "no-generated", label: "No generated" },

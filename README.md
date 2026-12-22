@@ -1,13 +1,14 @@
 # Pocket Review
 
-Read open GitHub pull requests on a phone, leave notes, and copy them for a coding agent. One
+Read open GitHub pull requests on a phone, leave comments, and copy them for a coding agent. One
 Expo (React Native) codebase runs on iOS and the web. There is no server: the app calls the GitHub
 API directly with your read-only token. Without a token it shows made-up demo data.
 
-It covers the inbox with paging and a repository filter; the Overview, Changes, Artifacts and Notes
-tabs; diffs with syntax colour and line or range selection; Change and Ask notes on lines, files,
-artifacts and the pull request; a Files sheet with list and tree; filters, Viewed marks and Markdown
-preview; a Markdown reader and a sandboxed HTML viewer for artifacts; and voice notes.
+It covers the inbox with paging and a repository filter; the Overview, Changes, Artifacts and
+Comments tabs; diffs with syntax colour, where a tap on a line opens a comment under it and a tap on
+another line extends the range; Change and Ask comments on lines, files, artifacts and the pull
+request; a Files sheet with list and tree; filters, Viewed marks and Markdown preview; a Markdown
+reader and a sandboxed HTML viewer for artifacts; and voice comments.
 
 ## Set up
 
@@ -15,14 +16,14 @@ Open **Settings** in the app and paste:
 
 - A **GitHub token**: a [fine-grained token](https://github.com/settings/personal-access-tokens/new)
   with read-only **Pull requests**, **Contents** and **Commit statuses**, and a short expiry.
-- Optionally an **OpenAI key** for voice notes.
+- Optionally an **OpenAI key** for voice comments.
 
 ## Where your data goes
 
 | What | iOS | Web |
 | --- | --- | --- |
 | Token and key | Keychain, this device only | `localStorage`, **unencrypted** |
-| Notes, Viewed marks, settings | SQLite on the device | `localStorage` |
+| Comments, Viewed marks, settings | SQLite on the device | `localStorage` |
 
 - The token is sent only to `api.github.com` and, for attachments on iOS, to `github.com`.
   Redirects are followed by hand and signed asset addresses are loaded without it.
@@ -43,7 +44,7 @@ Open **Settings** in the app and paste:
 | Artifacts need GitHub's preview. | GitHub documents them as readable with Pull requests: read; not tried here with a fine-grained token. |
 | Private images and videos in artifacts do not load on the web. | `github.com` sends no CORS headers, so a browser cannot fetch them with the token. A link to GitHub is shown. |
 | Voice needs your own OpenAI key on each device. | There is no server to hold it. |
-| Notes do not sync between devices. | They are stored on each device. |
+| Comments do not sync between devices. | They are stored on each device. |
 | On iOS, artifact text is quoted a block at a time. | React Native does not report selected text. |
 | No swipe between a pull request's tabs, and no swipe-back out of an artifact. | Not built. |
 | Dictated text is not shaded; Undo removes it. | React Native text inputs cannot shade a range. |
@@ -52,7 +53,7 @@ Open **Settings** in the app and paste:
 
 ## Code
 
-- `src/domain`: pure logic (patch parsing, reading order, filters, notes, feedback text), no UI.
+- `src/domain`: pure logic (patch parsing, reading order, filters, comments, feedback text), no UI.
 - `src/github`, `src/openai`: the two outside services. `src/demo` implements the GitHub one.
 - `src/storage`, `src/platform`: per-platform files (`*.web.ts` for browsers).
 - `src/ui`, `src/screens`: React Native components.

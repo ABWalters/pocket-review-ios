@@ -1,4 +1,4 @@
-// The note form: the text, Change or Ask, the mic, Cancel and Add. Change is the default.
+// The comment form: the text, Change or Ask, the mic, Cancel and Add. Change is the default.
 import { useRef, useState } from "react";
 import { Keyboard, Text, TextInput, View } from "react-native";
 import { useOpenEditor } from "./tab.ts";
@@ -18,13 +18,15 @@ const KINDS = [
 ];
 
 export function KindToggle({ value, onChange }: { value: DraftKind; onChange: (kind: DraftKind) => void }) {
-  return <Segmented label="Note type" value={value} options={KINDS} onChange={onChange} />;
+  return <Segmented label="Comment type" value={value} options={KINDS} onChange={onChange} />;
 }
 
 export function Composer({
   label,
   onSubmit,
   onCancel,
+  onDraftChange,
+  onKindChange,
   initialBody = "",
   initialKind = "change",
   submitLabel = "Add",
@@ -33,6 +35,10 @@ export function Composer({
   label: string;
   onSubmit: (kind: DraftKind, body: string) => void;
   onCancel: () => void;
+  // Set when the caller keeps the text (a line comment's draft). Cancel then closes without asking,
+  // and the text is reported on every change so it survives a remount.
+  onDraftChange?: (body: string) => void;
+  onKindChange?: (kind: DraftKind) => void;
   initialBody?: string;
   initialKind?: DraftKind;
   submitLabel?: string;
@@ -43,6 +49,15 @@ export function Composer({
   const { openaiKey } = useApp();
   const [kind, setKind] = useState(initialKind);
   const [body, setBody] = useState(initialBody);
+  const changeKind = (next: DraftKind) => {
+    setKind(next);
+    onKindChange?.(next);
+  };
+  const changeBody = (next: string) => {
+    setBody(next);
+    setDictated(null);
+    onDraftChange?.(next);
+  };
   const [error, setError] = useState("");
   const [dictated, setDictated] = useState<{ before: string; seconds: number } | null>(null);
   const caret = useRef({ start: initialBody.length, end: initialBody.length });
@@ -55,6 +70,7 @@ export function Composer({
     const end = Math.min(caret.current.end, current.length);
     const next = insertAtCursor(current, start, end, text);
     setBody(next.value);
+    onDraftChange?.(next.value);
     caret.current = { start: next.to, end: next.to };
     setDictated({ before: current, seconds });
   });
@@ -64,12 +80,12 @@ export function Composer({
     try {
       onSubmit(kind, body.trim());
     } catch {
-      setError("Could not save the note. The device storage may be full.");
+      setError("Could not save the comment. The device storage may be full.");
     }
   };
   const cancel = () => {
-    if (body === initialBody) onCancel();
-    else confirmDiscard("Discard this note?", onCancel);
+    if (body === initialBody || onDraftChange) onCancel();
+    else confirmDiscard("Discard this comment?", onCancel);
   };
 
   return (
@@ -78,14 +94,11 @@ export function Composer({
       <TextInput
         multiline
         autoFocus
-        accessibilityLabel="Note text"
+        accessibilityLabel="Comment text"
         value={busy ? "" : body}
         placeholder={voice.state.phase === "recording" ? "Listening…" : undefined}
         editable={!busy}
-        onChangeText={(text) => {
-          setBody(text);
-          setDictated(null);
-        }}
+        onChangeText={changeBody}
         onSelectionChange={(event) => (caret.current = event.nativeEvent.selection)}
         textAlignVertical="top"
         style={{ minHeight: 84, padding: 10, borderWidth: 1, borderColor: c.line, borderRadius: 6, backgroundColor: c.bg, color: c.fg, fontFamily: font.ui, fontSize: 16, lineHeight: 22 }}
@@ -99,15 +112,16 @@ export function Composer({
             onPress={() => {
               setBody(dictated.before);
               setDictated(null);
+              onDraftChange?.(dictated.before);
             }}
           />
         </View>
       )}
       {error !== "" && <Text role="alert" style={type.small}>{error}</Text>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <KindToggle value={kind} onChange={setKind} />
+        <KindToggle value={kind} onChange={changeKind} />
         <IconButton
-          label={openaiKey ? "Dictate a note" : "Voice notes are off"}
+          label={openaiKey ? "Dictate a comment" : "Voice comments are off"}
           disabled={busy}
           onPress={() => {
             Keyboard.dismiss();

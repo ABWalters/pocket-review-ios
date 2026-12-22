@@ -26,7 +26,7 @@ export function NoteItem({
   if (editing) {
     return (
       <Composer
-        label={`Edit note · ${where}`}
+        label={`Edit comment · ${where}`}
         initialBody={note.body}
         initialKind={note.kind}
         submitLabel="Save"
@@ -58,7 +58,7 @@ export function NoteItem({
               label="Delete"
               kind="plain"
               onPress={() =>
-                confirmDiscard("Delete this note?", () => {
+                confirmDiscard("Delete this comment?", () => {
                   notes.remove(note.prId, note.id);
                   notesChanged();
                 })

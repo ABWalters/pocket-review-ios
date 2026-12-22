@@ -43,7 +43,7 @@ export function FileHeader(props: FileHeaderProps) {
           {isGenerated(file.path) ? "generated" : `+${file.additions} −${file.deletions}`}
         </Text>
       </Pressable>
-      <IconButton label={notes ? `Note on this file, ${notes} notes` : "Note on this file"} onPress={props.onNote} style={{ minWidth: 40 }}>
+      <IconButton label={notes ? `Comment on this file, ${notes} comments` : "Comment on this file"} onPress={props.onNote} style={{ minWidth: 40 }}>
         <MessageSquarePlus size={16} color={c.fg2} />
         {notes > 0 && (
           <Text style={[type.meta, { position: "absolute", top: 2, right: 3, color: c.fg }]}>{notes}</Text>

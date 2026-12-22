@@ -1,4 +1,4 @@
-// One file in the article: header, file-level notes, then the diff or the Markdown preview.
+// One file in the article: header, file-level comments, then the diff or the Markdown preview.
 import type { ViewRef } from "../../ui/refs.ts";
 import { useMemo, useRef } from "react";
 import { Text, View } from "react-native";
@@ -65,7 +65,7 @@ export function FileCard({
     () => ({
       onTap: (side: LineSide, line: number) => latest.current.review.tap(path, side, line),
       onHunk: (index: number, view: ViewRef | null) => latest.current.onHunk(path, index, view),
-      onCancel: () => latest.current.review.setComposing(false),
+      onCancel: () => latest.current.review.closeComposer(),
       onAdd: (kind: DraftKind, body: string) => {
         const { review: now } = latest.current;
         const range = now.selection?.range;
@@ -98,7 +98,7 @@ export function FileCard({
           {notes.filter((note) => note.side === "file").map((note) => <NoteItem key={note.id} note={note} where="Whole file" />)}
           {review.fileNote === path && (
             <Composer
-              label="Note on this file"
+              label="Comment on this file"
               voicePrompt={review.voicePrompt}
               onCancel={() => review.setFileNote("")}
               onSubmit={(kind, body) => {
@@ -128,6 +128,9 @@ export function FileCard({
                 selected={review.selection?.path === path ? review.selection.range : null}
                 composing={review.composing && review.selection?.path === path}
                 composeKind={review.kind}
+                composeText={review.composeText}
+                onDraftChange={review.setDraftBody}
+                onKindChange={review.setKind}
                 settings={app.view}
                 voicePrompt={review.voicePrompt}
                 {...handlers}

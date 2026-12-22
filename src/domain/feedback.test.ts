@@ -43,7 +43,7 @@ it("names the review, its head and its branch, then the legend, when there are n
   expect(formatFeedback({ ...pull, drafts: [] })).toBe(
     "Review of acme/widgets#12: Retry webhook deliveries (head 1a2b3c4)\n" +
       "Branch feat/webhook-retries → main.\n" +
-      `${LEGEND}\n${UNTRUSTED}\n\nNo notes.\n`,
+      `${LEGEND}\n${UNTRUSTED}\n\nNo comments.\n`,
   );
 });
 

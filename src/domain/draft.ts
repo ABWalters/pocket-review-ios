@@ -82,24 +82,24 @@ export function draftProblem(
   draft: Pick<CreateDraft, "side" | "path" | "startLine" | "endLine" | "body" | "artifact">,
 ): string | null {
   if (draft.body.trim() === "") {
-    return "The note is empty";
+    return "The comment is empty";
   }
   if (draft.side === "artifact") {
     if (!draft.artifact || draft.artifact.name.trim() === "") {
-      return "An artifact note needs the artifact";
+      return "An artifact comment needs the artifact";
     }
     return draft.path === "" && draft.startLine === 0 && draft.endLine === 0
       ? null
-      : "An artifact note has no path or lines";
+      : "An artifact comment has no path or lines";
   }
   if (draft.side === "general") {
-    return draft.path === "" ? null : "A general note has no path";
+    return draft.path === "" ? null : "A general comment has no path";
   }
   if (draft.path === "") {
-    return "The note needs a file path";
+    return "The comment needs a file path";
   }
   if (draft.side === "file") {
-    return draft.startLine === 0 && draft.endLine === 0 ? null : "A file note has no lines";
+    return draft.startLine === 0 && draft.endLine === 0 ? null : "A file comment has no lines";
   }
   // Line numbers run downwards. The lower line is endLine.
   if (draft.startLine < 1 || draft.endLine < draft.startLine) {

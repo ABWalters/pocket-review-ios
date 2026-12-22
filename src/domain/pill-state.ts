@@ -3,10 +3,10 @@
 // draws what these return.
 
 // The main button, always the rightmost slot.
-//   general-note: no notes yet, so the button adds a general note (quiet).
-//   copy:         notes exist, so the button copies them for the agent (ink).
-//   copied:       the copy just succeeded; the same button says so for 2 s.
-export type PillCta = "general-note" | "copy" | "copied";
+//   general-comment: no comments yet, so the button adds a general comment (quiet).
+//   copy:            comments exist, so the button copies them for the agent (ink).
+//   copied:          the copy just succeeded; the same button says so for 2 s.
+export type PillCta = "general-comment" | "copy" | "copied";
 
 // The clipboard outcome of the last tap on Copy. `failed` keeps the button as Copy and shows the
 // fallback card above the pill.
@@ -19,18 +19,18 @@ export function pillMode(selection: { low: number; high: number } | null): PillM
   return selection === null ? "reading" : "selecting";
 }
 
-export function ctaFor(notes: number, copy: CopyState): PillCta {
+export function ctaFor(comments: number, copy: CopyState): PillCta {
   if (copy === "copied") {
     return "copied";
   }
-  return notes === 0 ? "general-note" : "copy";
+  return comments === 0 ? "general-comment" : "copy";
 }
 
 // The main button's words. The tablet form is longer; the phone form stays short.
 export function ctaLabel(cta: PillCta, wide: boolean): string {
   switch (cta) {
-    case "general-note":
-      return "Note";
+    case "general-comment":
+      return "Comment";
     case "copied":
       return "Copied";
     case "copy":
@@ -61,12 +61,12 @@ export function hunkText(current: number, count: number, wide: boolean): string 
 }
 
 // The tip above the pill for 2 s after a copy.
-export function copiedTip(notes: number): string {
-  const word = notes === 1 ? "note" : "notes";
-  return `${notes} ${word} copied · paste into your agent`;
+export function copiedTip(comments: number): string {
+  const word = comments === 1 ? "comment" : "comments";
+  return `${comments} ${word} copied · paste into your agent`;
 }
 
-// The word for the notes count, read by screen readers.
-export function notesLabel(notes: number): string {
-  return `${notes} ${notes === 1 ? "note" : "notes"}, open the Notes tab`;
+// The word for the comments count, read by screen readers.
+export function commentsLabel(comments: number): string {
+  return `${comments} ${comments === 1 ? "comment" : "comments"}, open the Comments tab`;
 }

@@ -25,7 +25,7 @@ export function VoiceDock({ voice }: { voice: ReturnType<typeof useVoiceNote> })
       <View style={{ flex: 1, justifyContent: "flex-end", padding: 12, paddingBottom: insets.bottom + 12 }}>
         <View
           role="region"
-          aria-label="Recording a voice note"
+          aria-label="Recording a voice comment"
           style={[
             { width: "100%", maxWidth: 656, alignSelf: "center", gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg },
             shadow(8, 28, 0.12),

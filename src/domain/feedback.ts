@@ -116,7 +116,7 @@ export function formatFeedback(input: FeedbackInput, style: FeedbackStyle = "ful
     "\n",
   );
   if (notes.length === 0) {
-    return `${preamble}\n\nNo notes.\n`;
+    return `${preamble}\n\nNo comments.\n`;
   }
   if (style === "compact") {
     return `${preamble}\n\n${notes.map(formatCompactNote).join("\n")}\n`;

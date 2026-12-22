@@ -41,7 +41,7 @@ export function SettingsScreen() {
       </Secret>
       <Secret
         name="openai-key"
-        title="OpenAI key, for voice notes"
+        title="OpenAI key, for voice comments"
         set={app.openaiKey !== ""}
         hint={`Optional. Audio and file names from the pull request are sent to api.openai.com only. ${STORED}`}
       />
