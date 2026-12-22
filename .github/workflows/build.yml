@@ -83,7 +83,7 @@ jobs:
             echo "::notice title=Expo Go update skipped::EXPO_TOKEN is not set (see README)."
             exit 0
           fi
-          eas update --channel expo-go --environment preview --non-interactive
+          eas update --channel expo-go --environment preview --message "main ${GITHUB_SHA}" --non-interactive
 
   ios:
     # No macOS minutes for pull requests.
