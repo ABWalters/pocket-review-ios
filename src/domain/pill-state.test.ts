@@ -8,7 +8,7 @@ import {
   ctaFor,
   ctaLabel,
   hunkText,
-  notesLabel,
+  commentsLabel,
   pillMode,
   selectionLabel,
   selectionParts,
@@ -51,8 +51,8 @@ describe("pillMode", () => {
 });
 
 describe("ctaFor", () => {
-  it("offers a general note with no notes, Copy with notes, and Copied just after a copy", () => {
-    expect(ctaFor(0, "idle")).toBe("general-note");
+  it("offers a general comment with no comments, Copy with comments, and Copied just after a copy", () => {
+    expect(ctaFor(0, "idle")).toBe("general-comment");
     expect(ctaFor(2, "idle")).toBe("copy");
     expect(ctaFor(2, "copied")).toBe("copied");
   });
@@ -67,7 +67,7 @@ describe("labels", () => {
     expect(ctaLabel("copy", false)).toBe("Copy");
     expect(ctaLabel("copy", true)).toBe("Copy for agent");
     expect(ctaLabel("copied", false)).toBe("Copied");
-    expect(ctaLabel("general-note", true)).toBe("Note");
+    expect(ctaLabel("general-comment", true)).toBe("Comment");
   });
 
   it("splits the word from the numbers, for the narrowest phones", () => {
@@ -87,10 +87,10 @@ describe("labels", () => {
     expect(hunkText(0, 0, false)).toBe("0/0");
   });
 
-  it("writes the copied tip and the notes label in the right number", () => {
-    expect(copiedTip(1)).toBe("1 note copied · paste into your agent");
-    expect(copiedTip(3)).toBe("3 notes copied · paste into your agent");
-    expect(notesLabel(1)).toBe("1 note, open the Notes tab");
+  it("writes the copied tip and the comments label in the right number", () => {
+    expect(copiedTip(1)).toBe("1 comment copied · paste into your agent");
+    expect(copiedTip(3)).toBe("3 comments copied · paste into your agent");
+    expect(commentsLabel(1)).toBe("1 comment, open the Comments tab");
   });
 });
 

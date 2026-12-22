@@ -26,7 +26,7 @@ export function voiceErrorCopy(
     },
     unsupported: {
       title: "This device can't record audio",
-      body: "Type the note instead.",
+      body: "Type the comment instead.",
     },
     network: {
       title: "Couldn't reach OpenAI",
@@ -41,27 +41,27 @@ export function voiceErrorCopy(
       body: `Check the OpenAI key in Settings. ${held}`,
     },
     rate_limited: {
-      title: "Too many voice notes at once",
+      title: "Too many voice comments at once",
       body: `Wait a minute, then retry. ${held}`,
     },
     too_large: {
       title: "That recording is too long",
-      body: "Recordings stop at two minutes. Record a shorter note, or type it.",
+      body: "Recordings stop at two minutes. Record a shorter comment, or type it.",
     },
     unsupported_type: {
       title: "This audio format isn't supported",
-      body: "Type the note instead.",
+      body: "Type the comment instead.",
     },
     empty: {
       title: "Nothing was recorded",
-      body: "Try again, or type the note instead.",
+      body: "Try again, or type the comment instead.",
     },
     no_speech: {
       title: "No words found",
-      body: "Try again a little closer to the phone, or type the note instead.",
+      body: "Try again a little closer to the phone, or type the comment instead.",
     },
     disabled: {
-      title: "Voice notes are off",
+      title: "Voice comments are off",
       body: "Add an OpenAI key in Settings to turn them on.",
     },
   };

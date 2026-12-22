@@ -1,5 +1,6 @@
-// One file's diff: hunk separators, code lines, saved notes under their last line, and the
-// composer under the selection. A tap anywhere on a line selects it; a second tap extends.
+// One file's diff: hunk separators, code lines, saved comments under their last line, and the
+// composer under the selection. A tap on a line selects it and opens the composer; a tap on
+// another line extends the range.
 import type { ViewRef } from "../../ui/refs.ts";
 import { memo, useMemo } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
@@ -23,6 +24,10 @@ export interface DiffBodyProps {
   readonly selected: SelectedLineRange | null;
   readonly composing: boolean;
   readonly composeKind: DraftKind;
+  // The unsent text of the open composer, and the callbacks that keep it.
+  readonly composeText: string;
+  readonly onDraftChange: (body: string) => void;
+  readonly onKindChange: (kind: DraftKind) => void;
   readonly settings: ViewSettings;
   readonly voicePrompt: string;
   readonly onTap: (side: LineSide, line: number) => void;
@@ -95,8 +100,11 @@ export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
             {notes.filter((note) => note.side === row.side && note.endLine === row.line).map(noteRow)}
             {props.composing && here && selected && (
               <Composer
-                label={low === high ? `Note on line ${low}` : `Note on lines ${low}–${high}`}
+                label={low === high ? `Comment on line ${low}` : `Comment on lines ${low}–${high}`}
                 initialKind={props.composeKind}
+                initialBody={props.composeText}
+                onKindChange={props.onKindChange}
+                onDraftChange={props.onDraftChange}
                 voicePrompt={props.voicePrompt}
                 onSubmit={props.onAdd}
                 onCancel={props.onCancel}

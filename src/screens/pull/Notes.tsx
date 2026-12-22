@@ -1,4 +1,4 @@
-// Every note in reading order, the text they become, and Copy.
+// Every comment in reading order, the text they become, and Copy.
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { locationOf, type Draft } from "../../domain/draft.ts";
@@ -35,7 +35,7 @@ export function Notes({ review, composing, onOpen }: { review: Review; composing
   return (
     <View style={{ gap: 16 }}>
       <View style={{ gap: 4 }}>
-        <Eyebrow>Notes</Eyebrow>
+        <Eyebrow>Comments</Eyebrow>
         <Text role="heading" style={type.heading}>Hand off to an agent</Text>
         <Text style={type.body}>
           {plural(changes, "change")} to make, {plural(drafts.length - changes, "question")} to answer
@@ -43,7 +43,7 @@ export function Notes({ review, composing, onOpen }: { review: Review; composing
       </View>
       {composing ? (
         <Composer
-          label="General note"
+          label="General comment"
           voicePrompt={review.voicePrompt}
           onCancel={close}
           onSubmit={(kind, body) => {
@@ -53,12 +53,12 @@ export function Notes({ review, composing, onOpen }: { review: Review; composing
           }}
         />
       ) : (
-        <Button label="Add general note" onPress={() => navigate(pullHref(pull.id, "notes", true))} style={{ alignSelf: "flex-start" }} />
+        <Button label="Add general comment" onPress={() => navigate(pullHref(pull.id, "notes", true))} style={{ alignSelf: "flex-start" }} />
       )}
       {notes.length === 0 ? (
         <View style={{ gap: 6 }}>
-          <Text style={type.subhead}>No notes yet</Text>
-          <Text style={[type.body, { color: c.muted }]}>Tap a line in Changes, or use Note on a file.</Text>
+          <Text style={type.subhead}>No comments yet</Text>
+          <Text style={[type.body, { color: c.muted }]}>Tap a line in Changes, or use Comment on a file.</Text>
         </View>
       ) : (
         <>
@@ -69,7 +69,7 @@ export function Notes({ review, composing, onOpen }: { review: Review; composing
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
             <Segmented label="Prompt style" value={style} onChange={setStyle} options={[{ value: "full", label: "Full" }, { value: "compact", label: "Compact" }]} />
-            <Button label={status || `Copy ${plural(notes.length, "note")}`} kind="primary" onPress={() => void copy()} />
+            <Button label={status || `Copy ${plural(notes.length, "comment")}`} kind="primary" onPress={() => void copy()} />
           </View>
           <Button label={preview ? "Hide prompt preview" : "Prompt preview"} kind="plain" onPress={() => setPreview(!preview)} style={{ alignSelf: "flex-start" }} />
           {preview && (

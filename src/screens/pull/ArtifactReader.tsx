@@ -34,7 +34,7 @@ export function ArtifactReader({ review, number }: { review: Review; number: num
   const [noting, setNoting] = useState<string | null>(null);
   const [source, setSource] = useState(false);
 
-  // In a browser, selected text can be quoted in the note.
+  // In a browser, selected text can be quoted in the comment.
   useEffect(() => {
     if (Platform.OS !== "web") return;
     const onChange = () => {
@@ -93,16 +93,16 @@ export function ArtifactReader({ review, number }: { review: Review; number: num
       </ScrollView>
       {artifact && noting === null && (
         <View style={[{ position: "absolute", right: 12, bottom: insets.bottom + 12, padding: 4, borderRadius: 26, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg }, shadow(8, 28, 0.12)]}>
-          <Button label={picked ? "Note on selection" : "Note on artifact"} kind={picked ? "primary" : "quiet"} onPress={() => setNoting(picked)} style={{ borderRadius: 22 }} />
+          <Button label={picked ? "Comment on selection" : "Comment on artifact"} kind={picked ? "primary" : "quiet"} onPress={() => setNoting(picked)} style={{ borderRadius: 22 }} />
         </View>
       )}
       {artifact && noting !== null && (
-        <Sheet title="Note on artifact" onClose={() => setNoting(null)}>
+        <Sheet title="Comment on artifact" onClose={() => setNoting(null)}>
           {noting !== "" && (
             <Text numberOfLines={8} style={[type.body, { color: c.muted, borderLeftWidth: 2, borderLeftColor: c.fg2, paddingLeft: 12 }]}>{noting}</Text>
           )}
           <Composer
-            label={`Note on artifact · ${artifact.name}${artifact.commit ? ` (${artifact.commit.sha.slice(0, 7)})` : ""}`}
+            label={`Comment on artifact · ${artifact.name}${artifact.commit ? ` (${artifact.commit.sha.slice(0, 7)})` : ""}`}
             voicePrompt={review.voicePrompt}
             onCancel={() => setNoting(null)}
             onSubmit={(kind, body) => {
@@ -127,7 +127,7 @@ function HtmlArtifact({ artifact, source, onSource, onClose }: { artifact: Artif
       <View style={{ gap: 12, padding: 16, borderWidth: 1, borderColor: c.line, borderRadius: 12 }}>
         <Text style={type.subhead}>This artifact is a web page with scripts</Text>
         <Text style={type.body}>It was written by {artifact.author}, who is not on your trusted list. It opens in a sandbox:</Text>
-        {["Its scripts run, so sliders and tours work.", "It cannot load images, scripts or data from the network.", "It cannot see this app, your notes or your GitHub token."].map((line) => (
+        {["Its scripts run, so sliders and tours work.", "It cannot load images, scripts or data from the network.", "It cannot see this app, your comments or your GitHub token."].map((line) => (
           <View key={line} style={{ flexDirection: "row", gap: 8 }}>
             <ShieldCheck size={16} color={c.fg2} />
             <Text style={[type.body, { flex: 1 }]}>{line}</Text>

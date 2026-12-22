@@ -25,7 +25,7 @@
       ],
       [
         "expo-audio",
-        { "microphonePermission": "Pocket Review records voice notes to turn them into text." }
+        { "microphonePermission": "Pocket Review records voice comments to turn them into text." }
       ],
       "expo-video",
       "expo-sqlite",

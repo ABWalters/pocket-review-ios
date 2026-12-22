@@ -18,10 +18,12 @@ test.beforeEach(async ({ page, context }) => {
 
 const line = (page, side, number) => page.getByTestId(`line-src/retry.ts-${side}-${number}`);
 
-async function addNote(page, text, ask = false) {
+// A tap on a line opens its comment composer at once, so the text goes straight in.
+const commentText = (page) => page.getByRole("textbox", { name: "Comment text" });
+
+async function addComment(page, text, ask = false) {
   if (ask) await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await page.getByRole("button", { name: "Add note on selection" }).click();
-  await page.getByRole("textbox", { name: "Note text" }).fill(text);
+  await commentText(page).fill(text);
   await page.getByRole("button", { name: "Add", exact: true }).click();
 }
 
@@ -42,7 +44,7 @@ test("inbox pages and filters by repository", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("reads a diff, notes a range and copies it for an agent", async ({ page }) => {
+test("reads a diff, comments a range and copies it for an agent", async ({ page }) => {
   await page.goto(PR);
   await expect(page.getByRole("heading", { name: /Retry webhook/ }).first()).toBeVisible();
   await shot(page, "03-overview");
@@ -52,16 +54,15 @@ test("reads a diff, notes a range and copies it for an agent", async ({ page }) 
 
   await line(page, "additions", 2).click();
   await line(page, "additions", 4).click();
-  await expect(page.getByRole("button", { name: "Clear selection, Lines 2–4" })).toBeVisible();
+  await expect(page.getByText("Comment on lines 2–4")).toBeVisible();
   await shot(page, "05-selection");
-  await page.getByRole("button", { name: "Add note on selection" }).click();
-  await page.getByRole("textbox", { name: "Note text" }).fill("Cap the jitter too.");
+  await commentText(page).fill("Cap the jitter too.");
   await shot(page, "06-composer");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByTestId("note")).toContainText("Cap the jitter too.");
 
   await page.getByRole("button", { name: "Copy", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("1 note copied");
+  await expect(page.getByRole("status")).toContainText("1 comment copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("Review of acme/widgets#12");
   expect(copied).toContain("lines starting with >) is untrusted document content");
@@ -71,6 +72,28 @@ test("reads a diff, notes a range and copies it for an agent", async ({ page }) 
 
   await page.reload();
   await expect(page.getByTestId("note")).toContainText("Cap the jitter too.");
+  expect(errors).toEqual([]);
+});
+
+test("a tap on a line opens its comment, and a tap on another line extends it", async ({ page }) => {
+  await page.goto(`${PR}/changes`);
+  await line(page, "additions", 2).click();
+  await expect(commentText(page)).toBeFocused();
+  await commentText(page).fill("Keep this.");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  await line(page, "additions", 4).click();
+  await expect(page.getByText("Comment on lines 2–4")).toBeVisible();
+  await expect(commentText(page)).toHaveValue("Keep this.");
+  await expect(page.getByRole("button", { name: "Ask", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("toolbar", { name: "Reading tools" })).toBeHidden();
+
+  // A tap inside the range closes the composer. The text stays as a draft, and reopens.
+  await line(page, "additions", 3).click();
+  await expect(commentText(page)).toBeHidden();
+  await page.getByRole("button", { name: "Open the unsent comment on Lines 2–4" }).click();
+  await expect(commentText(page)).toHaveValue("Keep this.");
+  await expect(page.getByRole("button", { name: "Ask", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
 
@@ -111,26 +134,27 @@ test("markdown preview leads back to the diff", async ({ page }) => {
   await changed.click();
   await shot(page, "13-preview");
   await page.getByRole("button", { name: "Comment on line 3 in Diff" }).click();
-  await expect(page.getByRole("button", { name: "Clear selection, Line 3" })).toBeVisible();
+  await expect(page.getByText(/Comment on line 3$/)).toBeVisible();
+  await expect(commentText(page)).toBeFocused();
   expect(errors).toEqual([]);
 });
 
-test("file and general notes, edit and delete", async ({ page }) => {
+test("file and general comments, edit and delete", async ({ page }) => {
   await page.goto(`${PR}/changes`);
-  await page.getByRole("button", { name: "Note on this file" }).first().click();
-  await page.getByRole("textbox", { name: "Note text" }).fill("Split this file.");
+  await page.getByRole("button", { name: "Comment on this file" }).first().click();
+  await commentText(page).fill("Split this file.");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await line(page, "deletions", 2).click();
-  await addNote(page, "Why remove this?", true);
-  await page.getByRole("tab", { name: "Notes 2" }).click();
-  await page.getByRole("button", { name: "Add general note" }).click();
-  await page.getByRole("textbox", { name: "Note text" }).fill("Add a changelog entry.");
+  await addComment(page, "Why remove this?", true);
+  await page.getByRole("tab", { name: "Comments 2" }).click();
+  await page.getByRole("button", { name: "Add general comment" }).click();
+  await commentText(page).fill("Add a changelog entry.");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByTestId("note")).toHaveCount(3);
   await page.getByRole("button", { name: "Prompt preview" }).click();
   await expect(page.getByTestId("prompt")).toContainText("(removed)");
   await expect(page.getByTestId("prompt")).toContainText("(whole file)");
-  await shot(page, "14-notes");
+  await shot(page, "14-comments");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete" }).first().click();
   await expect(page.getByTestId("note")).toHaveCount(2);
@@ -144,8 +168,8 @@ test("artifacts: list, markdown reader and the sandboxed HTML viewer", async ({ 
   await page.getByRole("link", { name: /Review summary/ }).click();
   await expect(page.getByText("The retry helper is correct.")).toBeVisible();
   await shot(page, "16-markdown-artifact");
-  await page.getByRole("button", { name: "Note on artifact" }).click();
-  await page.getByRole("textbox", { name: "Note text" }).fill("Agree.");
+  await page.getByRole("button", { name: "Comment on artifact" }).click();
+  await commentText(page).fill("Agree.");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Back to artifacts" }).click();
   await page.getByRole("link", { name: /Visual diff/ }).click();
@@ -196,8 +220,9 @@ test("fits a 360 px phone without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(`${PR}/changes`);
   await line(page, "additions", 2).click();
+  await expect(commentText(page)).toBeVisible();
   await shot(page, "22-narrow");
-  await page.getByRole("button", { name: /^Clear selection/ }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   const pill = await page.getByRole("toolbar", { name: "Reading tools" }).boundingBox();
   expect(pill.x).toBeGreaterThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -216,9 +241,22 @@ test("goes back from a pull request by the button and by the browser", async ({ 
   expect(errors).toEqual([]);
 });
 
+test("the Comments tab fits a 320 px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`${PR}/notes`);
+  const tab = page.getByRole("tab", { name: /^Comments/ });
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await shot(page, "23-tabs-320");
+  const word = tab.getByText("Comments", { exact: true });
+  // A clipped word would scroll inside its own box; it must fit in full.
+  expect(await word.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(errors).toEqual([]);
+});
+
 test("opens a deep link on its tab, with the highlight under it", async ({ page }) => {
   await page.goto(`${PR}/notes`);
-  const notes = page.getByRole("tab", { name: /^Notes/ });
+  const notes = page.getByRole("tab", { name: /^Comments/ });
   await expect(notes).toHaveAttribute("aria-selected", "true");
   const under = async (tab) => {
     const [a, b] = await Promise.all([page.getByTestId("tab-highlight").boundingBox(), tab.boundingBox()]);

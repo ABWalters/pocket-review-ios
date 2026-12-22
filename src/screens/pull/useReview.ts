@@ -1,6 +1,6 @@
 // The reading state of one pull request: viewed marks, collapsed cards, previews, the selection,
 // filters. It lives as long as the pull request is open.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { collapsedAfter, type CollapseMode } from "../../domain/collapse.ts";
 import { NO_FILTERS, visibleFiles, type FilterState, type Order, type Shape } from "../../domain/files-panel.ts";
 import type { Draft, DraftKind } from "../../domain/draft.ts";
@@ -14,11 +14,35 @@ import { buildPrompt } from "../../domain/transcribe-prompt.ts";
 import { isViewed, withMark, type Marks } from "../../domain/viewed.ts";
 import { useApp } from "../../state/app.tsx";
 import { kv } from "../../storage/kv";
+import { confirmDiscard } from "../../platform/dialog";
 import type { LineSide } from "../../domain/draft.ts";
 
 export interface Selection {
   readonly path: string;
   readonly range: SelectedLineRange;
+}
+
+// A line comment's text. It outlives the composer: closing the composer or extending the range
+// keeps it, so it is never lost silently. It is cleared when the comment is added or discarded.
+export interface LineDraft {
+  readonly path: string;
+  readonly range: SelectedLineRange;
+  readonly body: string;
+}
+
+const side = (range: SelectedLineRange) => range.side ?? "additions";
+
+function sameRange(a: SelectedLineRange, b: SelectedLineRange): boolean {
+  return (
+    a.start === b.start &&
+    a.end === b.end &&
+    side(a) === side(b) &&
+    (a.endSide ?? side(a)) === (b.endSide ?? side(b))
+  );
+}
+
+function covers(range: SelectedLineRange, lineSide: LineSide, line: number): boolean {
+  return side(range) === lineSide && line >= Math.min(range.start, range.end) && line <= Math.max(range.start, range.end);
 }
 
 export function useReview(pull: PullRequest) {
@@ -34,7 +58,8 @@ export function useReview(pull: PullRequest) {
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [previews, setPreviews] = useState<Record<string, boolean>>({});
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [composing, setComposing] = useState(false);
+  // Kept in a ref: typing in the composer must not redraw the whole review.
+  const draftRef = useRef<LineDraft | null>(null);
   const [fileNote, setFileNote] = useState("");
   const [kind, setKind] = useState<DraftKind>("change");
   const [filters, setFilters] = useState<FilterState>(NO_FILTERS);
@@ -76,17 +101,69 @@ export function useReview(pull: PullRequest) {
     fold(path, on && app.view.collapseWhenViewed);
   };
 
-  const clearSelection = () => {
-    setSelection(null);
-    setComposing(false);
+  // Opens the composer on a range. Unsent text for another range asks first, so none is lost.
+  const open = (path: string, range: SelectedLineRange) => {
+    const held = draftRef.current;
+    const unsent = held !== null && held.body.trim() !== "";
+    const same = held !== null && held.path === path && sameRange(held.range, range);
+    if (unsent && !same) {
+      confirmDiscard("Discard the unsent comment?", () => {
+        draftRef.current = null;
+        setSelection({ path, range });
+      });
+      return;
+    }
+    if (!same) draftRef.current = null;
+    setSelection({ path, range });
   };
 
-  const tap = (path: string, side: LineSide, line: number) => {
+  // A tap on a line opens the comment under it. While it is open, a tap on another line extends
+  // the range; a tap inside the range closes the composer and keeps its text.
+  const tap = (path: string, lineSide: LineSide, line: number) => {
     const current = selection?.path === path ? selection.range : null;
-    const range = applyCommittedRange(current, tapRange(line, side));
-    setSelection(range ? { path, range } : null);
-    setComposing(false);
+    if (current !== null) {
+      const range = applyCommittedRange(current, tapRange(line, lineSide));
+      if (range === null) {
+        setSelection(null);
+        return;
+      }
+      setSelection({ path, range });
+      const now = draftRef.current;
+      if (now && now.path === path) draftRef.current = { ...now, range };
+      return;
+    }
+    const held = draftRef.current;
+    const resume = held !== null && held.path === path && covers(held.range, lineSide, line);
+    open(path, resume ? held.range : tapRange(line, lineSide));
   };
+
+  // Closes the composer and keeps its text as the draft.
+  const closeComposer = () => setSelection(null);
+
+  // Opens the held draft again, with its text.
+  const reopenDraft = () => {
+    const held = draftRef.current;
+    if (held) open(held.path, held.range);
+  };
+
+  // Ends the comment: the text is cleared once it is added or discarded.
+  const clearSelection = () => {
+    setSelection(null);
+    draftRef.current = null;
+  };
+
+  const setDraftBody = (body: string) => {
+    if (selection) draftRef.current = { path: selection.path, range: selection.range, body };
+  };
+
+  // The text for the open composer, and the unsent text held for a closed one. Read on render: a
+  // change of selection always re-renders, so these stay current.
+  const draft = draftRef.current;
+  const composeText =
+    selection && draft && draft.path === selection.path && sameRange(draft.range, selection.range)
+      ? draft.body
+      : "";
+  const heldDraft = selection === null && draft !== null && draft.body.trim() !== "" ? draft : null;
 
   return {
     pull,
@@ -113,13 +190,17 @@ export function useReview(pull: PullRequest) {
     },
     showDiff: (path: string, range: { start: number; end: number }) => {
       setPreviews((all) => ({ ...all, [path]: false }));
-      setSelection({ path, range: { ...range, side: "additions", endSide: "additions" } });
+      open(path, { ...range, side: "additions", endSide: "additions" });
     },
     selection,
+    composing: selection !== null,
+    composeText,
+    heldDraft,
+    setDraftBody,
+    reopenDraft,
     tap,
+    closeComposer,
     clearSelection,
-    composing,
-    setComposing,
     fileNote,
     setFileNote,
     kind,

@@ -1,4 +1,4 @@
-// Voice notes on the web export, with Chromium's fake microphone and a stand-in for OpenAI.
+// Voice comments on the web export, with Chromium's fake microphone and a stand-in for OpenAI.
 import { test, expect } from "@playwright/test";
 
 test.use({
@@ -21,18 +21,18 @@ test("records, sends the audio to OpenAI only, and inserts the text", async ({ p
     });
   });
   await page.goto("/#/settings");
-  const key = "OpenAI key, for voice notes";
+  const key = "OpenAI key, for voice comments";
   await page.getByRole("textbox", { name: key }).fill("made-up-key");
   await page.getByRole("button", { name: `Save ${key}` }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await page.goto("/#/pr/acme~widgets~12/notes");
-  await page.getByRole("button", { name: "Add general note" }).click();
-  await page.getByRole("button", { name: "Dictate a note" }).click();
+  await page.getByRole("button", { name: "Add general comment" }).click();
+  await page.getByRole("button", { name: "Dictate a comment" }).click();
   await expect(page.getByRole("button", { name: "Stop and transcribe" })).toBeVisible();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: "test-results/shots/21-recording.png" });
   await page.getByRole("button", { name: "Stop and transcribe" }).click();
-  await expect(page.getByRole("textbox", { name: "Note text" })).toHaveValue("Cap the delay.");
+  await expect(page.getByRole("textbox", { name: "Comment text" })).toHaveValue("Cap the delay.");
   await expect(page.getByText(/From voice, 0:0/)).toBeVisible();
   expect(upload.auth).toBe("Bearer made-up-key");
   expect(upload.body).toContain("gpt-transcribe");

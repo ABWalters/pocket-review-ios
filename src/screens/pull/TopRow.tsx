@@ -15,11 +15,12 @@ const TABS: readonly { view: PullView; word: string; Icon: typeof Layers }[] = [
   { view: "overview", word: "Overview", Icon: ScrollText },
   { view: "changes", word: "Changes", Icon: FileDiff },
   { view: "artifacts", word: "Artifacts", Icon: Layers },
-  { view: "notes", word: "Notes", Icon: MessageSquareText },
+  { view: "notes", word: "Comments", Icon: MessageSquareText },
 ];
 
-// The current tab's flex, and all four added up, so the highlight can be placed in percent.
-const ON = 1.9;
+// The current tab's flex, and all four added up, so the highlight can be placed in percent. At 2.6
+// the current tab fits "Comments" with its icon and count at 320 px.
+const ON = 2.6;
 const ALL = ON + TABS.length - 1;
 
 function Highlight({ index }: { index: number }) {
