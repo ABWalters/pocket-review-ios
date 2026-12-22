@@ -1,0 +1,15 @@
+name: Expo Go update
+
+# Runs when the GitHub repository is connected to the Expo project. Never for pull requests.
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  publish:
+    name: Publish for Expo Go
+    type: update
+    environment: preview
+    params:
+      channel: expo-go
+      platform: ios

@@ -89,6 +89,26 @@ once on the computer and sign in inside Expo Go. Then pick one:
 | Both on a tailnet (VPN) | `REACT_NATIVE_PACKAGER_HOSTNAME=<computer's tailnet IP> npx expo start` | Advertises that address in the QR code. Not tried here. |
 | Anything else | `npx expo start --tunnel` | Public tunnel through Expo; slower reloads. |
 
+### Expo Go without a running computer
+
+Updates for this project are published with `eas update` to the `expo-go` channel. Open it in Expo
+Go, signed in to the account that owns the Expo project, with:
+
+```
+exp://u.expo.dev/f80e2383-fc88-4eef-b35f-2eb8201eec3d?runtime-version=exposdk%3A58.0.0&channel-name=expo-go
+```
+
+[`expo-go-update.yml`](.eas/workflows/expo-go-update.yml) is an EAS Workflow that publishes each
+push to `main`. It runs once this repository is connected under the Expo project's **GitHub**
+settings; no token is stored in GitHub. It uses the free plan's CI/CD minutes.
+
+For TestFlight or development builds later: give each build profile in `eas.json` a channel
+(`preview`, `production`), and give those builds the `fingerprint` runtime version while the Expo Go
+channel keeps `sdkVersion` (an `app.config.js` can choose by environment variable). JavaScript and
+asset changes can ship as updates. A new native build is needed for an Expo SDK upgrade, a native
+module added or changed, or native settings in `app.json` (permissions, plugins, icon, bundle
+identifier).
+
 ## CI
 
 [`build.yml`](.github/workflows/build.yml) has two jobs. Neither uses secrets or an Apple account.

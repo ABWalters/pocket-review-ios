@@ -30,6 +30,10 @@
       "expo-video",
       "expo-sqlite",
       "expo-router"
-    ]
+    ],
+    "runtimeVersion": { "policy": "sdkVersion" },
+    "updates": { "url": "https://u.expo.dev/f80e2383-fc88-4eef-b35f-2eb8201eec3d" },
+    "extra": { "eas": { "projectId": "f80e2383-fc88-4eef-b35f-2eb8201eec3d" } },
+    "owner": "abwalters"
   }
 }
