@@ -63,3 +63,30 @@ test("the view switch shows old and new lines apart, with their comments", async
   await shot(page, "33-markdown-apart");
   expect(errors).toEqual([]);
 });
+
+test("dims noise, marks a move and opens a folded hunk", async ({ page }) => {
+  await page.goto(CHANGES);
+  const folded = page.getByRole("button", { name: /^Imports only/ });
+  await folded.scrollIntoViewIfNeeded();
+  await expect(page.getByText("Only spacing or line breaks changed")).toBeVisible();
+  await expect(page.getByText("Moved from line 40, unchanged")).toBeVisible();
+  const imported = page.getByTestId("line-src/retry.ts-additions-36");
+  await expect(imported).toBeHidden();
+  await shot(page, "34-quiet-folded");
+  await folded.click();
+  await expect(imported).toContainText("verify");
+  await page.getByText("Moved from line 40, unchanged").scrollIntoViewIfNeeded();
+  await shot(page, "35-quiet-open");
+
+  // A comment keeps its hunk open, so it cannot be folded out of sight.
+  await imported.click();
+  await add(page, "Is verify used?");
+  await expect(folded).toBeDisabled();
+  await expect(page.getByTestId("note")).toContainText("Is verify used?");
+
+  await page.getByRole("button", { name: /^Files,/ }).click();
+  await page.getByRole("dialog").getByText("pnpm-lock.yaml").click();
+  await expect(page.getByRole("button", { name: /^Generated or lock file/ })).toBeVisible();
+  await shot(page, "36-lockfile");
+  expect(errors).toEqual([]);
+});

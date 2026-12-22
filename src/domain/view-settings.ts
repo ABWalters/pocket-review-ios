@@ -7,6 +7,8 @@ export interface ViewSettings {
   readonly lineNumbers: boolean;
   // Markdown and prose: old and new words share a line.
   readonly mergeProse: boolean;
+  // Dim spacing-only changes, mark moved blocks, fold import and lock file hunks.
+  readonly quiet: boolean;
   readonly collapseWhenViewed: boolean;
   readonly collapseGenerated: boolean;
 }
@@ -16,6 +18,7 @@ export const DEFAULT_VIEW_SETTINGS: ViewSettings = {
   textSize: "m",
   lineNumbers: true,
   mergeProse: true,
+  quiet: true,
   collapseWhenViewed: true,
   collapseGenerated: true,
 };
@@ -42,6 +45,7 @@ export function parseViewSettings(raw: string | null): ViewSettings {
     textSize: size === "s" || size === "m" || size === "l" ? size : DEFAULT_VIEW_SETTINGS.textSize,
     lineNumbers: bool(saved["lineNumbers"], DEFAULT_VIEW_SETTINGS.lineNumbers),
     mergeProse: bool(saved["mergeProse"], DEFAULT_VIEW_SETTINGS.mergeProse),
+    quiet: bool(saved["quiet"], DEFAULT_VIEW_SETTINGS.quiet),
     collapseWhenViewed: bool(saved["collapseWhenViewed"], DEFAULT_VIEW_SETTINGS.collapseWhenViewed),
     collapseGenerated: bool(saved["collapseGenerated"], DEFAULT_VIEW_SETTINGS.collapseGenerated),
   };

@@ -2,10 +2,11 @@
 // composer under the selection. A tap on a line selects it and opens the composer; a tap on
 // another line extends the range.
 import type { ViewRef } from "../../ui/refs.ts";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { diffRows, type LineRow } from "../../domain/diff-rows.ts";
 import { isProsePath } from "../../domain/markdown-path.ts";
+import { quieten } from "../../domain/quiet.ts";
 import { locationOf, type Draft, type DraftKind, type LineSide } from "../../domain/draft.ts";
 import type { SelectedLineRange } from "../../domain/range.ts";
 import { bottomOf } from "../../domain/selection.ts";
@@ -16,6 +17,7 @@ import { Composer } from "../../ui/Composer.tsx";
 import { NoteItem } from "../../ui/NoteItem.tsx";
 import { c } from "../../ui/theme.ts";
 import { DiffLine } from "./DiffLine.tsx";
+import { HunkHeader } from "./HunkHeader.tsx";
 
 export interface DiffBodyProps {
   readonly path: string;
@@ -40,7 +42,12 @@ export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
   const { path, patch, notes, selected, settings } = props;
   const prose = isProsePath(path);
   const merge = settings.mergeProse;
-  const rows = useMemo(() => diffRows(patch, { prose, merge }), [patch, prose, merge]);
+  const rows = useMemo(() => {
+    const plain = diffRows(patch, { prose, merge });
+    return settings.quiet ? quieten(plain, path) : plain;
+  }, [path, patch, prose, merge, settings.quiet]);
+  // Folded hunks the reader has opened, by hunk number.
+  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const bottom = selected ? bottomOf(selected) : null;
   const low = selected ? Math.min(selected.start, selected.end) : 0;
   const high = selected ? Math.max(selected.start, selected.end) : -1;
@@ -53,16 +60,45 @@ export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
   // A note whose line is no longer in the diff still shows, above the code.
   const loose = notes.filter((note) => !lineRows.some((row) => holds(row, note.side, note.endLine)));
   const noteRow = (note: Draft) => <NoteItem key={note.id} note={note} where={locationOf(note).slice(path.length + 1)} />;
+  // A folded hunk that holds a comment or the selection stays open, so neither is ever hidden.
+  const held = new Set<number>();
+  let inHunk = 0;
+  for (const row of rows) {
+    if (row.type === "hunk") inHunk = row.index;
+    else if (row.type === "line") {
+      const commented = notes.some((note) => holds(row, note.side, note.endLine));
+      const chosen = bottom !== null && holds(row, bottom.side, bottom.lineNumber);
+      if (commented || chosen) held.add(inHunk);
+    }
+  }
+  let closed = false;
 
   const content = (
     <View style={{ minWidth: "100%" }}>
       {loose.map(noteRow)}
       {rows.map((row, at) => {
         if (row.type === "hunk") {
+          const open = !row.fold || opened.has(row.index) || held.has(row.index);
+          closed = !open;
           return (
-            <View key={at} testID="hunk" ref={(view) => props.onHunk(row.index, view)} style={{ paddingHorizontal: 12, paddingVertical: 4, backgroundColor: c.surface }}>
-              <Text numberOfLines={1} style={[type.meta, { color: c.faint }]}>{row.header}</Text>
-            </View>
+            <HunkHeader
+              key={at}
+              header={row.header}
+              fold={row.fold}
+              open={open}
+              onToggle={
+                row.fold && !held.has(row.index)
+                  ? () => setOpened((now) => new Set(open ? [...now].filter((n) => n !== row.index) : [...now, row.index]))
+                  : undefined
+              }
+              viewRef={(view) => props.onHunk(row.index, view)}
+            />
+          );
+        }
+        if (closed) return null;
+        if (row.type === "label") {
+          return (
+            <Text key={at} style={[type.small, { paddingHorizontal: 12, paddingVertical: 2, backgroundColor: c.quietBg }]}>{row.text}</Text>
           );
         }
         const here = bottom !== null && holds(row, bottom.side, bottom.lineNumber);

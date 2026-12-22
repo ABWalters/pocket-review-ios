@@ -58,6 +58,7 @@ export function ViewSheet({ onClose }: { onClose: () => void }) {
       </View>
       {toggle("Show line numbers", view.lineNumbers, (lineNumbers) => setView({ lineNumbers }))}
       {toggle("Merge changed lines in Markdown and text", view.mergeProse, (mergeProse) => setView({ mergeProse }))}
+      {toggle("Quiet spacing, moves and imports", view.quiet, (quiet) => setView({ quiet }))}
       {toggle("Collapse a file when viewed", view.collapseWhenViewed, (collapseWhenViewed) => setView({ collapseWhenViewed }))}
       {toggle("Collapse generated and lock files", view.collapseGenerated, (collapseGenerated) => setView({ collapseGenerated }))}
     </Sheet>

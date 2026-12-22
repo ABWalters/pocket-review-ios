@@ -16,7 +16,7 @@ const contrast = (a: string, b: string) => {
 
 it("keeps every text colour readable on every diff background", () => {
   const texts = [c.fg, c.diffKeyword, c.diffString, c.diffQuiet];
-  const backgrounds = [c.bg, c.addBg, c.delBg, c.addWord, c.delWord, c.reflowBg];
+  const backgrounds = [c.bg, c.addBg, c.delBg, c.addWord, c.delWord, c.quietBg];
   for (const text of texts) {
     for (const background of backgrounds) expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
   }
@@ -24,6 +24,7 @@ it("keeps every text colour readable on every diff background", () => {
   expect(contrast(c.delFg, c.delBg)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(c.delFg, c.bg)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(c.btnText, c.accent)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(c.muted, c.quietBg)).toBeGreaterThanOrEqual(4.5);
 });
 
 it("keeps the edge bars visible on their lines", () => {

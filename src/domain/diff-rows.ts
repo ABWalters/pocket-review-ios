@@ -25,12 +25,14 @@ export interface LineRow extends LineSpan {
   readonly old?: LineSpan;
   readonly text: string;
   readonly marks: readonly Mark[];
-  // Only line breaks and spacing differ.
-  readonly reflow?: boolean;
+  // Set on changes that carry no new meaning; they show dimmed.
+  readonly quiet?: "spacing" | "moved";
 }
 
 export type DiffRow =
-  | { readonly type: "hunk"; readonly index: number; readonly header: string }
+  // `fold` names a hunk that starts closed.
+  | { readonly type: "hunk"; readonly index: number; readonly header: string; readonly fold?: string }
+  | { readonly type: "label"; readonly text: string }
   | LineRow;
 
 export interface DiffOptions {
@@ -191,5 +193,6 @@ function mergedRow(group: LineGroup): LineRow | null {
     }
   }
   if (same && single && joined(before).trimEnd() !== joined(after).trimEnd()) return null;
-  return { type: "line", kind: "mod", side: "additions", ...span(after), old: span(before), text, marks, reflow: same };
+  const quiet = same && { quiet: "spacing" as const };
+  return { type: "line", kind: "mod", side: "additions", ...span(after), old: span(before), text, marks, ...quiet };
 }
