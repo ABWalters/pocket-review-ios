@@ -86,6 +86,33 @@ jobs:
             exit 0
           fi
           eas update --channel expo-go --environment preview --message "main ${GITHUB_SHA}" --non-interactive
+      # Read-only. Publishes only when this commit has the same native code as the production build
+      # in TestFlight. A failed lookup counts as unknown, so the job warns and does not publish.
+      - name: Check the production native fingerprint
+        id: gate
+        if: steps.fresh.outputs.newest == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice title=Production update skipped::EXPO_TOKEN is not set (see README)."
+            exit 0
+          fi
+          eas fingerprint:generate -p ios -e production --non-interactive --json > fingerprint.json \
+            || echo '{}' > fingerprint.json
+          eas build:list -p ios -e production --status finished --limit 5 --json --non-interactive \
+            > builds.json || echo '[]' > builds.json
+          node scripts/production-update-gate.mjs fingerprint.json builds.json
+      - name: Publish to the production channel
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        # No READTHROUGH_EXPO_GO here: store builds need the app version runtime (see app.config.js).
+        run: |
+          set -euo pipefail
+          eas update --channel production --environment production --platform ios \
+            --message "main ${GITHUB_SHA}" --non-interactive
 
   ios:
     # No macOS minutes for pull requests.
