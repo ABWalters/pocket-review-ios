@@ -10,6 +10,11 @@ another line extends the range; Change and Ask comments on lines, files, artifac
 request; a Files sheet with list and tree; filters, Viewed marks and Markdown preview; a Markdown
 reader and a sandboxed HTML viewer for artifacts; and voice comments.
 
+Added lines have a solid edge bar and `+`, removed lines a striped bar and `−`, and the changed words
+are highlighted. In Markdown and other prose, an old and a new paragraph that are alike share one
+row with tracked changes; the lower, red line number selects the removed lines. **View settings**
+can show them apart. All of it is worked out on the device from the patch text.
+
 ## Set up
 
 Open **Settings** in the app and paste:

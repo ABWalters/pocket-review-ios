@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCommittedRange, bottomOf, lineClickOutcome, tapRange } from "./selection.ts";
+import { applyCommittedRange, bottomOf, lineClickOutcome, tapRange, tapSpan } from "./selection.ts";
 
 const tap = (line: number) => ({ start: line, end: line, side: "additions" as const });
 
@@ -114,4 +114,12 @@ describe("tapRange", () => {
       endSide: "additions",
     });
   });
+});
+
+it("takes a row of several lines as a whole, and extends over it", () => {
+  expect(tapSpan(null, "additions", 8, 10)).toEqual({ start: 8, end: 10, side: "additions" });
+  expect(tapSpan({ start: 4, end: 4, side: "additions" }, "additions", 8, 10)).toEqual({ start: 4, end: 10, side: "additions" });
+  expect(tapSpan({ start: 8, end: 10, side: "additions" }, "additions", 8, 10)).toBeNull();
+  // The old side of a merged row starts a new selection.
+  expect(tapSpan({ start: 8, end: 10, side: "additions" }, "deletions", 5, 6)).toEqual({ start: 5, end: 6, side: "deletions" });
 });

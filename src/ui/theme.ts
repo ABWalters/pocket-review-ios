@@ -12,17 +12,25 @@ export const c = {
   track: '#f2f2f2',
   accent: '#2f5bd3',
   selBg: '#f0f3fd',
-  addBg: '#f2f7f3',
-  delBg: '#faf2f2',
-  addFg: '#4f7d5b',
-  delFg: '#a35a5a',
+  // Diffs: line tint, stronger tint behind changed words, marker and number colour, edge bar.
+  addBg: '#e4f5e8',
+  delBg: '#fdeaea',
+  addWord: '#a6dfb4',
+  delWord: '#f6b9b9',
+  addFg: '#14622c',
+  delFg: '#a11d22',
+  addBar: '#1f7a3a',
+  delBar: '#cf3a3f',
+  reflowBg: '#f6f6f6',
+  // Darker syntax colours, so code stays readable on the tints.
+  diffKeyword: '#1f47b0',
+  diffString: '#2f4d39',
+  diffQuiet: '#4a4a4a',
   chipBg: '#f3f5ff',
   chipLine: '#dfe4f7',
   chipFg: '#3451b2',
   btn: '#111111',
   btnText: '#ffffff',
-  syntaxString: '#4f6f58',
-  syntaxComment: '#a3a3a3',
 } as const;
 
 export const font = {

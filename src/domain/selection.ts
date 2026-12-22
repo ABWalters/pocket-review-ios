@@ -102,3 +102,20 @@ export function lineClickOutcome(
 export function tapRange(lineNumber: number, side: SelectionSide): SelectedLineRange {
   return { start: lineNumber, end: lineNumber, side };
 }
+
+// A tap on a row. A row of one line behaves as above; a row that stands for several lines (merged
+// prose) selects them all, and extends an open selection to cover them.
+export function tapSpan(
+  current: SelectedLineRange | null,
+  side: SelectionSide,
+  from: number,
+  to: number,
+): SelectedLineRange | null {
+  const whole: SelectedLineRange = { start: from, end: to, side };
+  if (current === null || (current.side ?? "additions") !== side) return whole;
+  if (from === to) return applyCommittedRange(current, tapRange(from, side));
+  const low = Math.min(current.start, current.end);
+  const high = Math.max(current.start, current.end);
+  if (from >= low && to <= high) return null;
+  return { start: Math.min(low, from), end: Math.max(high, to), side };
+}
