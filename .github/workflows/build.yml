@@ -1,0 +1,129 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Versions match the Expo SDK, so Expo Go has the native code the app needs.
+      - run: npx expo install --check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run export:web
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  ios:
+    # No macOS minutes for pull requests.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --no-install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ios/Pods
+          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'app.json') }}
+      - run: pod install
+        working-directory: ios
+
+      - name: Build for device without signing
+        run: |
+          set -euo pipefail
+          workspace=$(echo ios/*.xcworkspace)
+          scheme=$(basename "$workspace" .xcworkspace)
+          echo "WORKSPACE=$workspace" >> "$GITHUB_ENV"
+          echo "SCHEME=$scheme" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcodebuild -quiet -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package and verify the unsigned IPA
+        run: |
+          set -euo pipefail
+          mkdir -p build/ipa/Payload
+          cp -R "build/device/Build/Products/Release-iphoneos/$SCHEME.app" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../PocketReview-unsigned.ipa Payload)
+          unzip -tq build/PocketReview-unsigned.ipa
+          unzip -q build/PocketReview-unsigned.ipa -d build/check
+          app="build/check/Payload/$SCHEME.app"
+          value() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
+          test "$(value CFBundleIdentifier)" = com.example.pocketreview
+          echo "version $(value CFBundleShortVersionString), minimum iOS $(value MinimumOSVersion)"
+          binary="$app/$(value CFBundleExecutable)"
+          test "$(lipo -archs "$binary")" = arm64
+          vtool -show-build "$binary" | tee build/vtool.txt
+          grep -qE 'platform IOS$' build/vtool.txt
+          test -s "$app/main.jsbundle"
+          ls -l build/PocketReview-unsigned.ipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pocket-review-unsigned-ipa
+          path: build/PocketReview-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build for the Simulator and take screenshots
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim ARCHS=arm64 build
+          app="build/sim/Build/Products/Release-iphonesimulator/$SCHEME.app"
+          # A single-display iPhone with a notch and a home indicator.
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for r in sorted(runtimes, reverse=True) if "iOS" in r
+                     for d in runtimes[r]
+                     if d["name"].startswith("iPhone") and d["name"].endswith(" Pro")))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          mkdir -p build/screenshots
+          shoot() {
+            name=$1; shift
+            xcrun simctl launch --terminate-running-process "$device" com.example.pocketreview "$@"
+            sleep 20
+            xcrun simctl io "$device" screenshot "build/screenshots/$name.png"
+          }
+          shoot inbox
+          shoot diff -openPR 12
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pocket-review-simulator-screenshots
+          path: build/screenshots
+          if-no-files-found: error
+          retention-days: 7
