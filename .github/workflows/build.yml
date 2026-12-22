@@ -59,7 +59,22 @@ jobs:
       - run: npm ci
       # Pinned, so an update is built by a known EAS CLI.
       - run: npm install --global eas-cli@28.5.0
+      # A re-run of an older commit, or an older run that waited in the queue, must not publish
+      # over a newer commit. This check has no secret.
+      - name: Check that this commit is still the newest on main
+        id: fresh
+        run: |
+          set -euo pipefail
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          newest=$(git ls-remote "$remote" refs/heads/main | cut -f1)
+          if [ "$newest" = "$GITHUB_SHA" ]; then
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Expo Go update skipped::This commit is no longer the newest on main."
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish to the Expo Go channel
+        if: steps.fresh.outputs.newest == 'true'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |

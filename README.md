@@ -133,7 +133,8 @@ identifier).
   Playwright.
 - **publish** (Linux, pushes and manual runs on `main` only, after **web**): `eas update` to the
   `expo-go` channel. Runs are queued, not cancelled, so a running publish finishes and a newer one
-  publishes after it. An older waiting run is replaced.
+  publishes after it. An older waiting run is replaced. A run whose commit is no longer the newest on
+  `main` skips the publish, so an old re-run cannot overwrite a newer update.
 - **ios** (Apple silicon macOS): `expo prebuild`, a Release device build with signing off, an
   **unsigned** `.ipa` (it cannot be installed as it is), and Simulator screenshots of the inbox and
   of the demo pull request (`-openPR 12` is a launch argument for that). Artifacts are kept for 7 days.
