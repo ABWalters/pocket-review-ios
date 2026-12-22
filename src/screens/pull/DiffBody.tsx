@@ -43,8 +43,7 @@ export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
   const prose = isProsePath(path);
   const merge = settings.mergeProse;
   const rows = useMemo(() => {
-    const plain = diffRows(patch, { prose, merge });
-    return settings.quiet ? quieten(plain, path) : plain;
+    return quieten(diffRows(patch, { prose, merge }), path, settings.quiet);
   }, [path, patch, prose, merge, settings.quiet]);
   // Folded hunks the reader has opened, by hunk number.
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());

@@ -35,6 +35,19 @@ describe("spacing", () => {
     expect(spacingRuns("a.ts", ["const s = `", "  a"], ["const s = `", "a"])).toEqual([[0, 1, 0, 1]]);
   });
 
+  it("keeps spacing in selectors, regular expressions, markup and array holes", () => {
+    expect(spacingRuns("a.css", [".a .b {}"], [".a.b {}"])).toEqual([]);
+    expect(spacingRuns("a.ts", ["x(/a +/);"], ["x(/a+/);"])).toEqual([]);
+    expect(spacingRuns("a.tsx", ["<b> x </b>"], ["<b>x</b>"])).toEqual([]);
+    expect(spacingRuns("a.ts", ["const a = [,];"], ["const a = [];"])).toEqual([]);
+    expect(spacingRuns("a.rs", ["let t = (a,);"], ["let t = (a);"])).toEqual([]);
+  });
+
+  it("leaves re-wrapped prose unquiet when switched off", () => {
+    const rows = diffRows(patch("-one two", "-three", "+one two three"), { prose: true, merge: true });
+    expect(quieten(rows, "a.md", false).some((row) => row.type === "line" && row.quiet)).toBe(false);
+  });
+
   it("does not quiet a removed Markdown line break, or spacing on one code line", () => {
     const merged = (text: string) => diffRows(text, { prose: true, merge: true });
     for (const text of [patch("-end  ", "+end"), patch(" ```", "-a  = 1", "+a = 1")]) {

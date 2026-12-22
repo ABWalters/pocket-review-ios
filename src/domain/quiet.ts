@@ -8,7 +8,9 @@ import { spacingRuns } from "./spacing.ts";
 // A moved block needs this many lines with text, so that stray braces never count.
 const MOVED_LINES = 3;
 
-export function quieten(rows: readonly DiffRow[], path: string): DiffRow[] {
+export function quieten(rows: readonly DiffRow[], path: string, on = true): DiffRow[] {
+  // Switched off, re-wrapped prose reads as any other change.
+  if (!on) return rows.map((row) => (row.type === "line" && row.quiet ? { ...row, quiet: undefined } : row));
   const blocks = changeBlocks(rows);
   const moved = movedBlocks(blocks);
   const out: DiffRow[] = [];
@@ -52,7 +54,7 @@ function changeBlocks(rows: readonly DiffRow[]): LineRow[][] {
 function movedBlocks(blocks: readonly LineRow[][]): Map<LineRow[], string> {
   const found = new Map<LineRow[], string>();
   const only = (block: LineRow[], kind: LineRow["kind"]) => block.every((row) => row.kind === kind);
-  const text = (block: LineRow[]) => block.map((row) => row.text.trimEnd()).join("\n").trim();
+  const text = (block: LineRow[]) => block.map((row) => row.text).join("\n");
   for (const from of blocks) {
     if (!only(from, "del") || from.filter((row) => row.text.trim() !== "").length < MOVED_LINES) continue;
     const to = blocks.find((block) => !found.has(block) && only(block, "add") && text(block) === text(from));
