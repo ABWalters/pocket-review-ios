@@ -1,3 +1,4 @@
+import type { TextStyle } from 'react-native';
 // Colour and type tokens (light theme only).
 export const c = {
   bg: '#ffffff',
@@ -32,5 +33,10 @@ export const font = {
   mono: 'JetBrainsMono_400Regular',
   monoMedium: 'JetBrainsMono_500Medium',
 } as const;
+
+// JetBrains Mono joins >=, => and != into single glyphs through its contextual alternates ('calt').
+// Turning that feature off keeps every typed character separate, which code review needs.
+// Native and web both accept this; the other ligature switches do nothing for this font.
+export const monoFeatures: NonNullable<TextStyle['fontVariant']> = ['no-contextual'];
 
 export const gutter = 20;

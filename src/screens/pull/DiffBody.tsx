@@ -10,6 +10,7 @@ import { bottomOf } from "../../domain/selection.ts";
 import type { ViewSettings } from "../../domain/view-settings.ts";
 import { TEXT_SIZE } from "../../domain/view-settings.ts";
 import { Code } from "../../ui/Code.tsx";
+import { monoFeatures } from "../../ui/theme.ts";
 import { type } from "../../ui/common.tsx";
 import { Composer } from "../../ui/Composer.tsx";
 import { NoteItem } from "../../ui/NoteItem.tsx";
@@ -78,7 +79,7 @@ export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
               {settings.lineNumbers && (
                 <Text
                   selectable={false}
-                  style={{ width: 34, textAlign: "right", paddingRight: 8, fontFamily: font.mono, fontSize: 11, lineHeight: size * 1.55, color: on ? c.accent : row.kind === "add" ? c.addFg : row.kind === "del" ? c.delFg : c.faint }}
+                  style={{ width: 34, textAlign: "right", paddingRight: 8, fontFamily: font.mono, fontVariant: monoFeatures, fontSize: 11, lineHeight: size * 1.55, color: on ? c.accent : row.kind === "add" ? c.addFg : row.kind === "del" ? c.delFg : c.faint }}
                 >
                   {row.line}
                 </Text>
