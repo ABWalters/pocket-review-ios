@@ -9,7 +9,7 @@ import { describeError } from "../../github/source.ts";
 import type { Resource } from "../../state/resource.ts";
 import { navigate } from "../../state/router";
 import { Button, Eyebrow, Meta, Notice, openUrl, Skeleton, type } from "../../ui/common.tsx";
-import { c, font } from "../../ui/theme.ts";
+import { c, font, monoFeatures } from "../../ui/theme.ts";
 
 export function ArtifactMeta({ artifact }: { artifact: ArtifactSummary }) {
   const Author = authorKind(artifact) === "bot" ? Bot : User;
@@ -28,7 +28,7 @@ export function CommitText({ line }: { line: CommitLine }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       {warn && <TriangleAlert size={14} color={c.fg} />}
-      <Text style={[type.meta, { flexShrink: 1 }, warn && { color: c.fg, fontFamily: font.monoMedium }]}>{line.text}</Text>
+      <Text style={[type.meta, { flexShrink: 1 }, warn && { color: c.fg, fontFamily: font.monoMedium, fontVariant: monoFeatures }]}>{line.text}</Text>
     </View>
   );
 }

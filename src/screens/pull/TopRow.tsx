@@ -1,5 +1,7 @@
 // Back, the four tabs, and view settings. The current tab is wider and shows its word.
+import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { ArrowLeft, FileDiff, Layers, MessageSquareText, ScrollText, SlidersHorizontal } from "lucide-react-native";
 import { pullHref, type PullView } from "../../domain/route.ts";
 import { navigate } from "../../state/router";
@@ -15,6 +17,26 @@ const TABS: readonly { view: PullView; word: string; Icon: typeof Layers }[] = [
   { view: "artifacts", word: "Artifacts", Icon: Layers },
   { view: "notes", word: "Notes", Icon: MessageSquareText },
 ];
+
+// The current tab's flex, and all four added up, so the highlight can be placed in percent.
+const ON = 1.9;
+const ALL = ON + TABS.length - 1;
+
+function Highlight({ index }: { index: number }) {
+  const at = useSharedValue(index);
+  // Reduce Motion makes this a jump: Reanimated follows the system setting.
+  useEffect(() => {
+    at.value = withTiming(index, { duration: 220 });
+  }, [at, index]);
+  const style = useAnimatedStyle(() => ({ left: `${(at.value * 100) / ALL}%` }));
+  return (
+    <Animated.View
+      testID="tab-highlight"
+      pointerEvents="none"
+      style={[{ position: "absolute", top: 0, bottom: 0, width: `${(ON * 100) / ALL}%`, borderRadius: 20, backgroundColor: c.bg }, shadow(1, 2, 0.08), style]}
+    />
+  );
+}
 
 export function TopRow({
   id,
@@ -33,24 +55,27 @@ export function TopRow({
         <ArrowLeft size={20} color={c.fg2} />
       </IconButton>
       <View role="tablist" style={{ flex: 1, flexDirection: "row", backgroundColor: c.track, borderRadius: 24, padding: 3, height: 46 }}>
-        {TABS.map(({ view: tab, word, Icon }) => {
-          const on = tab === view;
-          const count = counts[tab];
-          return (
-            <Pressable
-              key={tab}
-              role="tab"
-              aria-selected={on}
-              accessibilityLabel={count === undefined ? word : `${word} ${count}`}
-              onPress={() => navigate(pullHref(id, tab))}
-              style={[{ flex: on ? 1.9 : 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 20 }, on && [{ backgroundColor: c.bg }, shadow(1, 2, 0.08)]]}
-            >
-              <Icon size={16} color={on ? c.fg : c.muted} />
-              {on && <Text numberOfLines={1} style={[type.uiMedium, { fontSize: 12 }]}>{word}</Text>}
-              {count !== undefined && <Text style={[type.meta, { color: on ? c.fg : c.muted }]}>{count}</Text>}
-            </Pressable>
-          );
-        })}
+        <View style={{ flex: 1, flexDirection: "row" }}>
+          <Highlight index={TABS.findIndex((tab) => tab.view === view)} />
+          {TABS.map(({ view: tab, word, Icon }) => {
+            const on = tab === view;
+            const count = counts[tab];
+            return (
+              <Pressable
+                key={tab}
+                role="tab"
+                aria-selected={on}
+                accessibilityLabel={count === undefined ? word : `${word} ${count}`}
+                onPress={() => navigate(pullHref(id, tab))}
+                style={{ flex: on ? ON : 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 20 }}
+              >
+                <Icon size={16} color={on ? c.fg : c.muted} />
+                {on && <Text numberOfLines={1} style={[type.uiMedium, { fontSize: 12 }]}>{word}</Text>}
+                {count !== undefined && <Text style={[type.meta, { color: on ? c.fg : c.muted }]}>{count}</Text>}
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
       <IconButton label="View settings" onPress={onSettings}>
         <SlidersHorizontal size={18} color={c.fg2} />

@@ -1,7 +1,7 @@
 // One line of code with syntax colour.
 import { Text, type StyleProp, type TextStyle } from "react-native";
 import { tokenize, type TokenKind } from "../domain/highlight.ts";
-import { c, font } from "./theme.ts";
+import { c, font, monoFeatures } from "./theme.ts";
 
 const COLOR: Record<TokenKind, string> = {
   keyword: c.accent,
@@ -26,7 +26,7 @@ export function Code({
   style?: StyleProp<TextStyle>;
 }) {
   return (
-    <Text style={[{ fontFamily: font.mono, fontSize: size, lineHeight: size * 1.55, color: color ?? c.fg }, style]}>
+    <Text style={[{ fontFamily: font.mono, fontVariant: monoFeatures, fontSize: size, lineHeight: size * 1.55, color: color ?? c.fg }, style]}>
       {text === "" ? " " : tokenize(text, path).map((token, index) => (
         <Text key={index} style={color ? undefined : { color: COLOR[token.kind] }}>
           {token.text}

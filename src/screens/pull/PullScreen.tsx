@@ -1,6 +1,7 @@
 // One pull request: the top row, the four tabs, the floating tools and the sheets.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Keyboard, ScrollView, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { continueLabel, topFolderOf } from "../../domain/overview.ts";
 import { NO_FILTERS } from "../../domain/files-panel.ts";
@@ -72,6 +73,16 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
   const article = useArticle(review.shown, review.collapsed, inset);
   const target = useRef<string | null>(null);
 
+  // A new tab's content fades in. The scroll view stays mounted, so nothing else changes.
+  const opacity = useSharedValue(1);
+  const faded = useRef(view);
+  useLayoutEffect(() => {
+    if (faded.current === view) return;
+    faded.current = view;
+    opacity.value = withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: 180 }));
+  }, [view]);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
   // Each tab starts at the top; Changes starts at the first unviewed file, or the one asked for.
   useEffect(() => {
     setTopHidden(false);
@@ -107,41 +118,43 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView
-        ref={article.scroll}
-        testID="pull-scroll"
-        scrollEventThrottle={50}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        onScroll={(event) => {
-          article.onScroll(event);
-          const y = event.nativeEvent.contentOffset.y;
-          if (y <= TOP_ROW) setTopHidden(false);
-          else if (y > lastY.current + 6) setTopHidden(true);
-          else if (y < lastY.current - 6) setTopHidden(false);
-          lastY.current = y;
-        }}
-        onContentSizeChange={article.schedule}
-        contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: insets.top + TOP_ROW + 8, paddingHorizontal: view === "changes" ? 12 : gutter, paddingBottom: insets.bottom + 110, gap: 16 }}
-      >
-        {view !== "overview" && <ArticleHead review={review} />}
-        {view === "overview" && (
-          <Overview
-            review={review}
-            onFolder={(folder) => {
-              review.setFilters({ ...NO_FILTERS, query: folder });
-              target.current = review.files.find((file) => topFolderOf(file.path) === folder)?.path ?? null;
-              navigate(pullHref(pull.id, "changes"));
-            }}
-          />
-        )}
-        {view === "overview" && <Button label="Reload pull request" kind="plain" onPress={reload} />}
-        {view === "changes" && <Changes review={review} article={article} />}
-        {view === "artifacts" && <Artifacts pullId={pull.id} pullUrl={pull.url} list={artifacts} />}
-        {view === "notes" && (
-          <Notes review={review} composing={compose} onOpen={(note) => openFile(note.path)} />
-        )}
-      </ScrollView>
+      <Animated.View style={[{ flex: 1 }, fade]}>
+        <ScrollView
+          ref={article.scroll}
+          testID="pull-scroll"
+          scrollEventThrottle={50}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          onScroll={(event) => {
+            article.onScroll(event);
+            const y = event.nativeEvent.contentOffset.y;
+            if (y <= TOP_ROW) setTopHidden(false);
+            else if (y > lastY.current + 6) setTopHidden(true);
+            else if (y < lastY.current - 6) setTopHidden(false);
+            lastY.current = y;
+          }}
+          onContentSizeChange={article.schedule}
+          contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: insets.top + TOP_ROW + 8, paddingHorizontal: view === "changes" ? 12 : gutter, paddingBottom: insets.bottom + 110, gap: 16 }}
+        >
+          {view !== "overview" && <ArticleHead review={review} />}
+          {view === "overview" && (
+            <Overview
+              review={review}
+              onFolder={(folder) => {
+                review.setFilters({ ...NO_FILTERS, query: folder });
+                target.current = review.files.find((file) => topFolderOf(file.path) === folder)?.path ?? null;
+                navigate(pullHref(pull.id, "changes"));
+              }}
+            />
+          )}
+          {view === "overview" && <Button label="Reload pull request" kind="plain" onPress={reload} />}
+          {view === "changes" && <Changes review={review} article={article} />}
+          {view === "artifacts" && <Artifacts pullId={pull.id} pullUrl={pull.url} list={artifacts} />}
+          {view === "notes" && (
+            <Notes review={review} composing={compose} onOpen={(note) => openFile(note.path)} />
+          )}
+        </ScrollView>
+      </Animated.View>
 
       <View style={{ position: "absolute", top: 0, left: 0, right: 0 }} pointerEvents="box-none">
         <View style={{ height: insets.top, backgroundColor: c.bg }} />

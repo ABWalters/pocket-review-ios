@@ -1,22 +1,16 @@
-// The current address. On iOS it is held in memory; screens offer their own back buttons.
-import { useSyncExternalStore } from "react";
-import { Settings } from "react-native";
+// Moving between screens on iOS and Android: Expo Router's native stack. Screens name places
+// with the web's hash addresses, and `#/pr/…` is the route `/pr/…`.
+import { router, type Href } from "expo-router";
 import { parseRoute } from "../domain/route.ts";
 
-// CI takes Simulator screenshots with the launch argument `-openPR 12`: the demo pull request.
-let current = Settings.get("openPR") ? "#/pr/acme~widgets~12/changes" : "#/";
-const listeners = new Set<() => void>();
-
 export function navigate(href: string): void {
-  current = href;
-  listeners.forEach((listener) => listener());
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
-export function useRoute() {
-  return parseRoute(useSyncExternalStore(subscribe, () => current, () => current));
+  const route = parseRoute(href);
+  const address = href.slice(1);
+  if (route.page === "list") router.dismissTo(address as Href);
+  else if (route.page === "settings") router.push("/settings");
+  // A pull request's tabs and artifacts change the screen on top instead of stacking more.
+  else if (router.canDismiss()) {
+    const path = address.slice("/pr/".length).split("?")[0]!.split("/").map(decodeURIComponent);
+    router.setParams({ path, compose: route.compose ? "1" : undefined });
+  } else router.push(address as Href);
 }
