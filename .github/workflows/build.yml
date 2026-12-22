@@ -9,14 +9,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # A newer push to the same ref cancels this run's checks and macOS build.
+    concurrency:
+      group: build-web-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,11 +34,51 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
+  publish:
+    # Needs only the web checks, so a slow or failed macOS build never blocks an update.
+    # Never runs for pull requests. The ref check also stops a manual run from another branch.
+    needs: web
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # One publish at a time. A newer run waits for the running one and replaces older waiting
+    # runs, so an older run never publishes after a newer one.
+    concurrency:
+      group: expo-go-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Pinned, so an update is built by a known EAS CLI.
+      - run: npm install --global eas-cli@28.5.0
+      - name: Publish to the Expo Go channel
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice title=Expo Go update skipped::EXPO_TOKEN is not set (see README)."
+            exit 0
+          fi
+          eas update --channel expo-go --environment preview --non-interactive
+
   ios:
     # No macOS minutes for pull requests.
     if: github.event_name != 'pull_request'
     runs-on: macos-26
     timeout-minutes: 90
+    # Rapid pushes to a ref cancel the older macOS build. Publishing does not wait for it.
+    concurrency:
+      group: build-ios-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
