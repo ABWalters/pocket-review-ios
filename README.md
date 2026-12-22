@@ -45,7 +45,7 @@ Open **Settings** in the app and paste:
 | Voice needs your own OpenAI key on each device. | There is no server to hold it. |
 | Notes do not sync between devices. | They are stored on each device. |
 | On iOS, artifact text is quoted a block at a time. | React Native does not report selected text. |
-| No swipe-back gesture on iOS, and no animated pill. | Not built. |
+| No swipe between a pull request's tabs, and no swipe-back out of an artifact. | Not built. |
 | Dictated text is not shaded; Undo removes it. | React Native text inputs cannot shade a range. |
 | Syntax colour is per line. | A small tokenizer, so multi-line comments and strings are not tracked. |
 | No tablet side panel. | The layout is a single column up to 680 px. |
@@ -56,6 +56,8 @@ Open **Settings** in the app and paste:
 - `src/github`, `src/openai`: the two outside services. `src/demo` implements the GitHub one.
 - `src/storage`, `src/platform`: per-platform files (`*.web.ts` for browsers).
 - `src/ui`, `src/screens`: React Native components.
+- `src/app`: iOS and Android routes for Expo Router's native stack. The web build starts at
+  `src/entry.web.tsx` and routes by URL hash, so it can be served as static files.
 
 ## Run on Linux
 
