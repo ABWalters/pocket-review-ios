@@ -1,6 +1,5 @@
-// The article: title block, bulk collapse, the filter banner, then the files in reading order.
+// The article: title block, the filter banner, then the files in reading order.
 import { Text, View } from "react-native";
-import { Check, ChevronsDownUp, ChevronsUpDown } from "lucide-react-native";
 import { filterSummary, hiddenLabel, isFiltered, NO_FILTERS } from "../../domain/files-panel.ts";
 import { timeAgo } from "../../domain/time.ts";
 import { Button, Eyebrow, Notice, type } from "../../ui/common.tsx";
@@ -34,11 +33,6 @@ export function Changes({ review, article }: { review: Review; article: ReturnTy
       <Text style={type.small}>
         {review.viewedCount} of {files.length} viewed · head {review.pull.headSha.slice(0, 7)}
       </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Button style={{ paddingHorizontal: 8 }} label="Collapse all" icon={<ChevronsDownUp size={14} color={c.fg2} />} onPress={() => review.foldAll("collapse-all")} />
-        <Button style={{ paddingHorizontal: 8 }} label="Expand all" icon={<ChevronsUpDown size={14} color={c.fg2} />} onPress={() => review.foldAll("expand-all")} />
-        <Button style={{ paddingHorizontal: 8 }} label="Collapse viewed" icon={<Check size={14} color={c.fg2} />} onPress={() => review.foldAll("collapse-viewed")} />
-      </View>
       {isFiltered(filters) && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={[type.small, { flex: 1 }]}>

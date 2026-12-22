@@ -26,3 +26,28 @@ export function collapsedAfter(current: boolean, mode: CollapseMode, viewed: boo
       return viewed ? true : current;
   }
 }
+
+// What the commands would change among the files on screen.
+export interface FoldCounts {
+  readonly open: number;
+  readonly closed: number;
+  readonly viewedOpen: number;
+}
+
+export function foldCounts(
+  files: readonly { readonly collapsed: boolean; readonly viewed: boolean }[],
+): FoldCounts {
+  const open = files.filter((file) => !file.collapsed);
+  return {
+    open: open.length,
+    closed: files.length - open.length,
+    viewedOpen: open.filter((file) => file.viewed).length,
+  };
+}
+
+// The one fold button: it collapses while any file is open, and expands once all are closed.
+export function foldToggle(counts: FoldCounts): { mode: CollapseMode; label: string } {
+  return counts.open > 0
+    ? { mode: "collapse-all", label: "Collapse all files" }
+    : { mode: "expand-all", label: "Expand all files" };
+}

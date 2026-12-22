@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collapsedAfter, nextCommand } from "./collapse.ts";
+import { collapsedAfter, nextCommand, foldCounts, foldToggle } from "./collapse.ts";
 import { foldersAtDepth, folderPaths, INITIAL_TREE_CHOICE, nextTreeChoice } from "./tree-depth.ts";
 
 describe("nextTreeChoice", () => {
@@ -62,5 +62,19 @@ describe("foldersAtDepth", () => {
 
   it("opens no folder when the tree holds only root files", () => {
     expect(foldersAtDepth(["README.md"], "all")).toEqual([]);
+  });
+});
+
+describe("the fold button", () => {
+  const file = (collapsed: boolean, viewed = false) => ({ collapsed, viewed });
+
+  it("counts what each command would change", () => {
+    const files = [file(false, true), file(false), file(true, true)];
+    expect(foldCounts(files)).toEqual({ open: 2, closed: 1, viewedOpen: 1 });
+  });
+
+  it("collapses while any file is open, and expands once all are closed", () => {
+    expect(foldToggle(foldCounts([file(true), file(false)])).mode).toBe("collapse-all");
+    expect(foldToggle(foldCounts([file(true), file(true)])).label).toBe("Expand all files");
   });
 });

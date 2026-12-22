@@ -1,29 +1,39 @@
-// The Files sheet: progress, the list or tree of the filtered files, one tap to any of them.
+// The Files sheet: progress, filters, the fold commands, and the list or tree of the filtered
+// files, one tap to any of them.
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { ChevronDown, ChevronRight } from "lucide-react-native";
-import { filterSummary, groupFiles, NO_FILTERS, orderFiles, statusLetter, type PanelFile } from "../../domain/files-panel.ts";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { Check, ChevronDown, ChevronRight } from "lucide-react-native";
+import { CHIPS, filterSummary, groupFiles, isFiltered, NO_FILTERS, orderFiles, statusLetter, type Chip, type PanelFile } from "../../domain/files-panel.ts";
 import { isGenerated } from "../../domain/reading-order.ts";
 import { allFiles, fileTree, type TreeNode } from "../../domain/tree.ts";
 import { folderPaths } from "../../domain/tree-depth.ts";
-import { Button, CheckMark, Eyebrow, Notice, Segmented, type } from "../../ui/common.tsx";
+import { Button, CheckMark, Eyebrow, Notice, SearchField, Segmented, type } from "../../ui/common.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
 import { c } from "../../ui/theme.ts";
+import type { Fold } from "./useFold.ts";
 import type { Review } from "./useReview.ts";
 
 export function FilesSheet({
   review,
+  fold,
   current,
   onOpen,
   onClose,
 }: {
   review: Review;
+  fold: Fold;
   current: string;
   onOpen: (path: string) => void;
   onClose: () => void;
 }) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const { files, shown, viewedCount, order, shape } = review;
+  const { files, shown, viewedCount, order, shape, filters, setFilters } = review;
+  const { counts } = fold;
+  const chip = (id: Chip) =>
+    setFilters({
+      ...filters,
+      chips: filters.chips.includes(id) ? filters.chips.filter((item) => item !== id) : [...filters.chips, id],
+    });
   const list = orderFiles(shown, order);
   const toggle = (path: string) => {
     const next = new Set(closed);
@@ -64,17 +74,31 @@ export function FilesSheet({
           {viewedCount}/{files.length} viewed · {shown.length === files.length ? `${files.length} files` : `${shown.length} of ${files.length} files`}
         </Text>
       </View>
+      <SearchField placeholder="Filter by path" value={filters.query} onChangeText={(query) => setFilters({ ...filters, query })} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+        {CHIPS.map(({ id, label }) => {
+          const on = filters.chips.includes(id);
+          return (
+            <Pressable key={id} accessibilityRole="button" aria-pressed={on} onPress={() => chip(id)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: on ? c.fg : c.line, backgroundColor: on ? c.fg : c.bg }}>
+              {on && <Check size={13} color={c.btnText} />}
+              <Text style={[type.uiMedium, on && { color: c.btnText }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {isFiltered(filters) && <Button label="Clear filters" kind="plain" onPress={() => setFilters(NO_FILTERS)} style={{ alignSelf: "flex-start" }} />}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: c.line2 }}>
+        <Button kind="plain" label="Collapse all" disabled={counts.open === 0} onPress={() => fold.run("collapse-all")} />
+        <Button kind="plain" label="Collapse viewed" disabled={counts.viewedOpen === 0} onPress={() => fold.run("collapse-viewed")} />
+        <Button kind="plain" label="Expand all" disabled={counts.closed === 0} onPress={() => fold.run("expand-all")} />
+      </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Segmented label="Shape" value={shape} onChange={review.setShape} options={[{ value: "list", label: "List" }, { value: "tree", label: "Tree" }]} />
-        {shape === "tree" ? (
+        <Segmented label="Sort" value={order} onChange={review.setOrder} options={[{ value: "reading", label: "Reading" }, { value: "changed", label: "Most changed" }]} />
+        {shape === "tree" && (
           <>
             <Button label="Collapse folders" onPress={() => setClosed(new Set(folderPaths(files.map((file) => file.path))))} />
             <Button label="Expand folders" onPress={() => setClosed(new Set())} />
-          </>
-        ) : (
-          <>
-            <Button label="Collapse all" onPress={() => review.foldAll("collapse-all")} />
-            <Button label="Expand all" onPress={() => review.foldAll("expand-all")} />
           </>
         )}
       </View>

@@ -60,7 +60,7 @@ test("the next tab and the highlight follow the finger, and a short drag goes ba
   const highlight = page.getByTestId("tab-highlight");
   const start = (await highlight.boundingBox()).x;
   await swipe(page, { x: 320, y: 500 }, -90, 0, async () => {
-    await expect(page.getByText("Collapse all")).toBeVisible();
+    await expect(page.getByTestId("line-src/retry.ts-additions-2")).toBeVisible();
     expect((await highlight.boundingBox()).x).toBeGreaterThan(start + 8);
     await page.screenshot({ path: "test-results/shots/23-mid-swipe.png" });
   });

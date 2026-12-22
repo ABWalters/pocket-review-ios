@@ -7,7 +7,8 @@ API directly with your read-only token. Without a token it shows made-up demo da
 It covers the inbox with paging and a repository filter; the Overview, Changes, Artifacts and
 Comments tabs; diffs with syntax colour, where a tap on a line opens a comment under it and a tap on
 another line extends the range; Change and Ask comments on lines, files, artifacts and the pull
-request; a Files sheet with list and tree; filters, Viewed marks and Markdown preview; a Markdown
+request; a Files sheet with list and tree, filters and fold commands; one collapse or expand button
+in the reading tools (hold it for Collapse viewed); Viewed marks and Markdown preview; a Markdown
 reader and a sandboxed HTML viewer for artifacts; and voice comments.
 
 Added lines have a solid edge bar and `+`, removed lines a striped bar and `−`, and the changed words
