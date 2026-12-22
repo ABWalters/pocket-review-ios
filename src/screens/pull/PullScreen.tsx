@@ -98,9 +98,6 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
   useEffect(() => article.schedule(), [review.filters, review.files.map((file) => review.collapsed(file.path)).join()]);
 
   const reading = view === "artifacts" && artifact !== null;
-  const composing =
-    (view === "changes" && ((review.composing && review.selection !== null) || review.fileNote !== "")) ||
-    (view === "notes" && compose);
 
   const openFile = (path: string) => {
     // A filter that hides the file would leave nothing to scroll to.
@@ -172,7 +169,7 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
         <TabPager
           pager={pager}
           count={TABS.length}
-          enabled={!reading && !composing && !keyboard && sheet === null}
+          enabled={!reading && !keyboard && sheet === null}
           onDrag={() => setTopHidden(false)}
           onSwipe={(at) => navigate(pullHref(pull.id, TABS[at]!.view))}
         >

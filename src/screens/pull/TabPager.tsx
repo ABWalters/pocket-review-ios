@@ -1,11 +1,12 @@
 // The tabs side by side. A sideways swipe drags them with the finger; a tap on a tab fades the
 // new one in. A tab stays mounted once drawn, so it keeps its scroll position and state.
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, View, useWindowDimensions } from "react-native";
 import { GestureDetector, GestureStateManager, PointerType, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { dragPosition, settleIndex } from "../../domain/swipe.ts";
+import { OpenEditors } from "../../ui/openEditor.ts";
 import { SwipeBlock } from "../../ui/SideScroller.tsx";
 
 // The left and right screen edges belong to the system's and the browser's swipe-back.
@@ -57,6 +58,11 @@ export function TabPager({
   const blocked = useSharedValue(false);
   const active = useSharedValue(false);
   const from = useSharedValue(0);
+  // How many note editors are open on each tab.
+  const [editors, setEditors] = useState<readonly number[]>(() => Array<number>(count).fill(0));
+  const report = useCallback((at: number, change: number) => {
+    setEditors((open) => open.map((value, tab) => (tab === at ? value + change : value)));
+  }, []);
 
   const settled = (next: number) => {
     swiped.current = next;
@@ -64,7 +70,7 @@ export function TabPager({
   };
 
   const pan = usePanGesture({
-    enabled,
+    enabled: enabled && editors[index] === 0,
     activeOffsetX: [-16, 16],
     failOffsetY: [-12, 12],
     hitSlop: { left: -EDGE, right: -EDGE },
@@ -114,7 +120,7 @@ export function TabPager({
           <Animated.View style={[{ flex: 1 }, fade]}>
             {Array.from({ length: count }, (_, at) =>
               pager.drawn.has(at) ? (
-                <Page key={at} at={at} current={at === index} page={page} width={width}>
+                <Page key={at} at={at} current={at === index} page={page} width={width} report={report}>
                   {children(at)}
                 </Page>
               ) : null,
@@ -126,7 +132,8 @@ export function TabPager({
   );
 }
 
-function Page({ at, current, page, width, children }: { at: number; current: boolean; page: SharedValue<number>; width: SharedValue<number>; children: ReactNode }) {
+function Page({ at, current, page, width, report, children }: { at: number; current: boolean; page: SharedValue<number>; width: SharedValue<number>; report: (at: number, change: number) => void; children: ReactNode }) {
+  const editing = useCallback((change: number) => report(at, change), [at, report]);
   const style = useAnimatedStyle(() => {
     const shown = Math.abs(at - page.value) < 0.999;
     const moved = { transform: [{ translateX: (at - page.value) * width.value }] };
@@ -142,7 +149,7 @@ function Page({ at, current, page, width, children }: { at: number; current: boo
       aria-hidden={!current}
       style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, style]}
     >
-      {children}
+      <OpenEditors.Provider value={editing}>{children}</OpenEditors.Provider>
     </Animated.View>
   );
 }
