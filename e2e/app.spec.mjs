@@ -126,14 +126,14 @@ test("file and general notes, edit and delete", async ({ page }) => {
   await page.getByRole("button", { name: "Add general note" }).click();
   await page.getByRole("textbox", { name: "Note text" }).fill("Add a changelog entry.");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByTestId("note")).toHaveCount(3);
+  await expect(page.getByTestId("note").filter({ visible: true })).toHaveCount(3);
   await page.getByRole("button", { name: "Prompt preview" }).click();
   await expect(page.getByTestId("prompt")).toContainText("(removed)");
   await expect(page.getByTestId("prompt")).toContainText("(whole file)");
   await shot(page, "14-notes");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete" }).first().click();
-  await expect(page.getByTestId("note")).toHaveCount(2);
+  await expect(page.getByTestId("note").filter({ visible: true })).toHaveCount(2);
   expect(errors).toEqual([]);
 });
 

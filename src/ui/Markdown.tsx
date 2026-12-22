@@ -1,7 +1,7 @@
 // Markdown drawn as native views from its syntax tree. Raw HTML is skipped, links open only when
 // they are https, and images load only from GitHub's attachment hosts.
 import type { ReactNode } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { Nodes, Root, RootContent } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -11,6 +11,7 @@ import { resolveReferences } from "../domain/markdown.ts";
 import { AssetMedia } from "./AssetMedia";
 import { Code } from "./Code.tsx";
 import { openUrl, type } from "./common.tsx";
+import { SideScroller } from "./SideScroller.tsx";
 import { c, font, monoFeatures } from "./theme.ts";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
@@ -89,13 +90,13 @@ function Block({ node }: { node: RootContent }): ReactNode {
     }
     case "code":
       return (
-        <ScrollView horizontal style={{ backgroundColor: c.surface, borderRadius: 6 }} contentContainerStyle={{ padding: 10 }}>
+        <SideScroller style={{ backgroundColor: c.surface, borderRadius: 6 }} contentContainerStyle={{ padding: 10 }}>
           <View>
             {node.value.split("\n").map((line, index) => (
               <Code key={index} text={line} path={`x.${node.lang ?? "ts"}`} />
             ))}
           </View>
-        </ScrollView>
+        </SideScroller>
       );
     case "blockquote":
       return (
@@ -120,7 +121,7 @@ function Block({ node }: { node: RootContent }): ReactNode {
       );
     case "table":
       return (
-        <ScrollView horizontal>
+        <SideScroller>
           <View role="table" style={{ borderWidth: 1, borderColor: c.line, borderRadius: 6 }}>
             {node.children.map((row, index) => (
               <View key={index} role="row" style={{ flexDirection: "row", borderTopWidth: index ? 1 : 0, borderTopColor: c.line2 }}>
@@ -134,7 +135,7 @@ function Block({ node }: { node: RootContent }): ReactNode {
               </View>
             ))}
           </View>
-        </ScrollView>
+        </SideScroller>
       );
     case "thematicBreak":
       return <View style={{ height: 1, backgroundColor: c.line }} />;

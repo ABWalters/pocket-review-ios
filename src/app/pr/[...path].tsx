@@ -11,7 +11,9 @@ export default function Pull() {
   return (
     <>
       {/* In the artifact reader, swiping back would skip past the artifacts list. */}
-      <Stack.Screen options={{ gestureEnabled: route.artifact === null }} />
+      {/* Swipe-back only from the screen edge: iOS 26 would take it from anywhere, and swiping
+          across the page switches tabs. */}
+      <Stack.Screen options={{ gestureEnabled: route.artifact === null, fullScreenGestureEnabled: false }} />
       <PullScreen key={route.id} {...route} />
     </>
   );
