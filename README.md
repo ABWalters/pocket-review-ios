@@ -89,22 +89,23 @@ once on the computer and sign in inside Expo Go. Then pick one:
 
 ### Expo Go without a running computer
 
-[`eas-update.yml`](.github/workflows/eas-update.yml) publishes each push to `main` as an update that
-Expo Go can open. It does nothing until both of these exist:
+Updates for this project are published with `eas update` to the `expo-go` channel. Open it in Expo
+Go, signed in to the account that owns the Expo project, with:
 
-1. An Expo project: `npx eas-cli@latest login`, then `npx eas-cli@latest init`, and commit the
-   change to `app.json`. The project ID and owner name it adds are not secrets.
-2. An access token from [expo.dev](https://expo.dev/settings/access-tokens), stored with
-   `gh secret set EXPO_TOKEN` (paste it at the prompt).
+```
+exp://u.expo.dev/f80e2383-fc88-4eef-b35f-2eb8201eec3d?runtime-version=exposdk%3A58.0.0&channel-name=expo-go
+```
 
-Then run the workflow once. Its summary shows the `exp://u.expo.dev/...` link. Expo Go opens it only
-when signed in to the account (or an organisation member) that owns the project.
+[`expo-go-update.yml`](.eas/workflows/expo-go-update.yml) is an EAS Workflow that publishes each
+push to `main`. It runs once this repository is connected under the Expo project's **GitHub**
+settings; no token is stored in GitHub. It uses the free plan's CI/CD minutes.
 
 For TestFlight or development builds later: give each build profile in `eas.json` a channel
-(`preview`, `production`), set `runtimeVersion` in `app.json` to `{"policy": "fingerprint"}`, and
-publish to those channels. JavaScript and asset changes can ship as updates. A new native build is
-needed for an Expo SDK upgrade, a native module added or changed, or native settings in `app.json`
-(permissions, plugins, icon, bundle identifier).
+(`preview`, `production`), and give those builds the `fingerprint` runtime version while the Expo Go
+channel keeps `sdkVersion` (an `app.config.js` can choose by environment variable). JavaScript and
+asset changes can ship as updates. A new native build is needed for an Expo SDK upgrade, a native
+module added or changed, or native settings in `app.json` (permissions, plugins, icon, bundle
+identifier).
 
 ## CI
 
