@@ -156,12 +156,19 @@ const span = (lines: readonly NumberedLine[]): LineSpan => ({
 const indent = (lines: readonly NumberedLine[]) => /^\s*/.exec(lines[0]!.text)![0];
 const flat = (text: string) => text.replace(/\n/g, " ");
 const words = (lines: readonly NumberedLine[]) => joined(lines).trim().replace(/\s+/g, " ");
+const hardBreaks = (lines: readonly NumberedLine[]) => lines.filter((l) => /( {2}|\\)$/.test(l.text)).length;
 
 // Old and new words in one text. A pair that differs only in indentation stays apart, because
 // indentation nests lists and marks code.
 function mergedRow(group: LineGroup): LineRow | null {
   const { before, after, diff } = group;
   if (!diff || indent(before) !== indent(after)) return null;
+  // Within one line, a merged row would hide a change of spacing (code in a fence, a table).
+  const single = before.length === 1 && after.length === 1;
+  if (single && diff.ops.some((op) => op.kind === "same" && op.before !== op.after)) return null;
+  // Lines that differ only in wrapping count as such unless a hard break came or went.
+  const same = words(before) === words(after);
+  if (same && hardBreaks(before) !== hardBreaks(after)) return null;
   let text = "";
   const marks: Mark[] = [];
   const put = (value: string, type?: Mark["type"]) => {
@@ -183,6 +190,6 @@ function mergedRow(group: LineGroup): LineRow | null {
       put(op.after, "ins");
     }
   }
-  const reflow = words(before) === words(after);
-  return { type: "line", kind: "mod", side: "additions", ...span(after), old: span(before), text, marks, reflow };
+  if (same && single && joined(before).trimEnd() !== joined(after).trimEnd()) return null;
+  return { type: "line", kind: "mod", side: "additions", ...span(after), old: span(before), text, marks, reflow: same };
 }

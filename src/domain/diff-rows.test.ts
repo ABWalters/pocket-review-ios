@@ -60,3 +60,20 @@ it("keeps a change of indentation apart", () => {
   const rows = linesOf("@@ -1 +1 @@\n-- nested item\n+  - nested item\n", { prose: true, merge: true });
   expect(rows.map((r) => r.kind)).toEqual(["del", "add"]);
 });
+
+it("keeps apart a change of spacing that a merged row would hide", () => {
+  for (const patch of [
+    "@@ -1 +1 @@\n-Hello world  \n+Hello world\n",
+    '@@ -1,2 +1,2 @@\n ```\n-"hello world"\n+"hello  world"\n',
+  ]) {
+    expect(linesOf(patch, { prose: true, merge: true }).some((row) => row.kind === "mod")).toBe(false);
+  }
+});
+
+it("stays quick on a large block of long lines", () => {
+  const line = (sign: string, i: number) => sign + Array.from({ length: 150 }, (_, w) => `w${(w * 7 + i) % 90}`).join(" ");
+  const patch = ["@@ -1,50 +1,50 @@", ...Array.from({ length: 50 }, (_, i) => line("-", i)), ...Array.from({ length: 50 }, (_, i) => line("+", i))].join("\n");
+  const start = Date.now();
+  expect(linesOf(patch)).toHaveLength(100);
+  expect(Date.now() - start).toBeLessThan(1500);
+});
