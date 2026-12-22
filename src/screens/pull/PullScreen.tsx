@@ -93,6 +93,8 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
   }
 
   const openFile = (path: string) => {
+    // A filter that hides the file would leave nothing to scroll to.
+    if (!review.shown.some((file) => file.path === path)) review.setFilters(NO_FILTERS);
     review.fold(path, false);
     setSheet(null);
     if (view === "changes") void article.toFile(path);

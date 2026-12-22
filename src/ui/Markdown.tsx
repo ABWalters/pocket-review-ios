@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { isAssetUrl } from "../domain/artifact.ts";
+import { resolveReferences } from "../domain/markdown.ts";
 import { AssetMedia } from "./AssetMedia";
 import { Code } from "./Code.tsx";
 import { openUrl, type } from "./common.tsx";
@@ -153,7 +154,7 @@ function Block({ node }: { node: RootContent }): ReactNode {
 }
 
 export function Markdown({ text }: { text: string }) {
-  const tree = parser.parse(text) as Root;
+  const tree = resolveReferences(parser.parse(text) as Root);
   return (
     <View style={{ gap: 12 }}>
       {tree.children.map((node, index) => <Block key={index} node={node} />)}

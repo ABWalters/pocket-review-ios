@@ -1,6 +1,7 @@
 // Markdown files in the Files panel: which paths are Markdown, how the new file splits into
 // top-level blocks with their source lines, and which blocks contain added lines. Keep this file
 // The preview is drawn from these.
+import type { Nodes, Root } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -161,4 +162,29 @@ export function headingSlug(text: string): string {
     .trim()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+// Turns reference-style links and images ([text][id], with [id]: url elsewhere) into direct ones.
+export function resolveReferences(root: Root): Root {
+  const urls = new Map<string, string>();
+  const collect = (node: Nodes) => {
+    if (node.type === "definition" && !urls.has(node.identifier)) {
+      urls.set(node.identifier, node.url);
+    }
+    if ("children" in node) node.children.forEach(collect);
+  };
+  const resolve = (node: Nodes): Nodes => {
+    if (node.type === "linkReference") {
+      const url = urls.get(node.identifier);
+      const children = node.children.map(resolve) as typeof node.children;
+      return url === undefined ? { ...node, children } : { type: "link", url, children };
+    }
+    if (node.type === "imageReference") {
+      const url = urls.get(node.identifier);
+      return url === undefined ? node : { type: "image", url, alt: node.alt ?? null };
+    }
+    return "children" in node ? ({ ...node, children: node.children.map(resolve) } as Nodes) : node;
+  };
+  collect(root);
+  return resolve(root) as Root;
 }

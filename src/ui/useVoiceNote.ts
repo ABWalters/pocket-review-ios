@@ -87,11 +87,13 @@ export function useVoiceNote(
   const finish = async (keep: boolean) => {
     if (!recording.current) return;
     recording.current = false;
+    // Cancel or leaving the composer while the recorder stops must still drop the audio.
+    const attempt = run.current;
     const took = Math.round(recorder.currentTime || seconds);
     await recorder.stop();
     await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
     const uri = recorder.uri;
-    if (!keep) {
+    if (!keep || attempt !== run.current) {
       if (uri) deleteRecording(uri);
       return;
     }
