@@ -1,0 +1,23 @@
+forma pocket
+theme
+  page.bg = #ffffff scheme=fixed
+  ink.fg = #111111 scheme=fixed
+  ink.fg2 = #3d3d3d scheme=fixed
+  ink.muted = #6b6b6b scheme=fixed
+  ink.faint = #8e8e8e scheme=fixed
+  ink.comment = #a3a3a3 scheme=fixed
+  code.str = #4f6f58 scheme=fixed
+  line.card = #e6e6e6 scheme=fixed
+  surface.header = #fafafa scheme=fixed
+  surface.track = #f2f2f2 scheme=fixed
+  track.bg = #f2f2f2 scheme=fixed
+  accent.blue = #2f5bd3 scheme=fixed
+  sel.bg = #f0f3fd scheme=fixed
+  add.bg = #f2f7f3 scheme=fixed
+  add.fg = #4f7d5b scheme=fixed
+  del.bg = #faf2f2 scheme=fixed
+  del.fg = #a35a5a scheme=fixed
+  btn.bg = #111111 scheme=fixed
+  btn.fg = #ffffff scheme=fixed
+  font.ui = "Inter", "Liberation Sans", Arial, sans-serif
+  font.mono = "JetBrains Mono", "Noto Sans Mono", "Liberation Mono", monospace
