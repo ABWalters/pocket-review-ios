@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Pocket Review",
+    "name": "Readthrough",
     "slug": "pocket-review",
     "scheme": "pocketreview",
     "version": "1.0.0",
@@ -8,8 +8,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.example.pocketreview",
-      "supportsTablet": false
+      "bundleIdentifier": "dev.readthrough.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.example.pocketreview"
@@ -25,13 +29,13 @@
       ],
       [
         "expo-audio",
-        { "microphonePermission": "Pocket Review records voice comments to turn them into text." }
+        { "microphonePermission": "Readthrough records voice comments to turn them into text." }
       ],
       "expo-video",
       "expo-sqlite",
       "expo-router"
     ],
-    "runtimeVersion": { "policy": "sdkVersion" },
+    "runtimeVersion": { "policy": "appVersion" },
     "updates": { "url": "https://u.expo.dev/f80e2383-fc88-4eef-b35f-2eb8201eec3d" },
     "extra": { "eas": { "projectId": "f80e2383-fc88-4eef-b35f-2eb8201eec3d" } },
     "owner": "abwalters"
