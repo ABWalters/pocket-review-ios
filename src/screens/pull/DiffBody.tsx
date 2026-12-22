@@ -3,20 +3,19 @@
 // another line extends the range.
 import type { ViewRef } from "../../ui/refs.ts";
 import { memo, useMemo } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
-import { diffRows } from "../../domain/diff-rows.ts";
+import { Text, View } from "react-native";
+import { diffRows, type LineRow } from "../../domain/diff-rows.ts";
+import { isProsePath } from "../../domain/markdown-path.ts";
 import { locationOf, type Draft, type DraftKind, type LineSide } from "../../domain/draft.ts";
 import type { SelectedLineRange } from "../../domain/range.ts";
 import { bottomOf } from "../../domain/selection.ts";
 import type { ViewSettings } from "../../domain/view-settings.ts";
-import { TEXT_SIZE } from "../../domain/view-settings.ts";
-import { Code } from "../../ui/Code.tsx";
-import { monoFeatures } from "../../ui/theme.ts";
 import { type } from "../../ui/common.tsx";
 import { SideScroller } from "../../ui/SideScroller.tsx";
 import { Composer } from "../../ui/Composer.tsx";
 import { NoteItem } from "../../ui/NoteItem.tsx";
-import { c, font } from "../../ui/theme.ts";
+import { c } from "../../ui/theme.ts";
+import { DiffLine } from "./DiffLine.tsx";
 
 export interface DiffBodyProps {
   readonly path: string;
@@ -31,26 +30,28 @@ export interface DiffBodyProps {
   readonly onKindChange: (kind: DraftKind) => void;
   readonly settings: ViewSettings;
   readonly voicePrompt: string;
-  readonly onTap: (side: LineSide, line: number) => void;
+  readonly onTap: (side: LineSide, line: number, endLine: number) => void;
   readonly onAdd: (kind: DraftKind, body: string) => void;
   readonly onCancel: () => void;
   readonly onHunk: (index: number, view: ViewRef | null) => void;
 }
 
-// On web, a press that ends a text selection must not also select the line.
-const textSelected = () =>
-  Platform.OS === "web" && (window.getSelection()?.toString() ?? "") !== "";
-
 export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
   const { path, patch, notes, selected, settings } = props;
-  const rows = useMemo(() => diffRows(patch), [patch]);
-  const size = TEXT_SIZE[settings.textSize];
+  const prose = isProsePath(path);
+  const merge = settings.mergeProse;
+  const rows = useMemo(() => diffRows(patch, { prose, merge }), [patch, prose, merge]);
   const bottom = selected ? bottomOf(selected) : null;
   const low = selected ? Math.min(selected.start, selected.end) : 0;
   const high = selected ? Math.max(selected.start, selected.end) : -1;
-  const shown = new Set(rows.flatMap((row) => (row.type === "line" ? [`${row.side}:${row.line}`] : [])));
+  // Whether a row stands for a line on one side. A merged row stands for lines on both sides.
+  const holds = (row: LineRow, side: string, line: number) => {
+    const span = row.side === side ? row : side === "deletions" ? row.old : undefined;
+    return !!span && line >= span.line && line <= span.endLine;
+  };
+  const lineRows = rows.filter((row): row is LineRow => row.type === "line");
   // A note whose line is no longer in the diff still shows, above the code.
-  const loose = notes.filter((note) => !shown.has(`${note.side}:${note.endLine}`));
+  const loose = notes.filter((note) => !lineRows.some((row) => holds(row, note.side, note.endLine)));
   const noteRow = (note: Draft) => <NoteItem key={note.id} note={note} where={locationOf(note).slice(path.length + 1)} />;
 
   const content = (
@@ -64,44 +65,14 @@ export const DiffBody = memo(function DiffBody(props: DiffBodyProps) {
             </View>
           );
         }
-        const on = selected !== null && (selected.side ?? "additions") === row.side && row.line >= low && row.line <= high;
-        const here = bottom?.side === row.side && bottom.lineNumber === row.line;
+        const here = bottom !== null && holds(row, bottom.side, bottom.lineNumber);
         return (
           <View key={at}>
-            <Pressable
-              testID={`line-${path}-${row.side}-${row.line}`}
-              accessibilityLabel={`${row.kind === "del" ? "Removed line" : "Line"} ${row.line}: ${row.text}`}
-              aria-selected={on}
-              onPress={() => {
-                if (!textSelected()) props.onTap(row.side, row.line);
-              }}
-              style={{
-                flexDirection: "row",
-                borderLeftWidth: 3,
-                borderLeftColor: on ? c.accent : "transparent",
-                backgroundColor: on ? c.selBg : row.kind === "add" ? c.addBg : row.kind === "del" ? c.delBg : c.bg,
-              }}
-            >
-              {settings.lineNumbers && (
-                <Text
-                  selectable={false}
-                  style={{ width: 34, textAlign: "right", paddingRight: 8, fontFamily: font.mono, fontVariant: monoFeatures, fontSize: 11, lineHeight: size * 1.55, color: on ? c.accent : row.kind === "add" ? c.addFg : row.kind === "del" ? c.delFg : c.faint }}
-                >
-                  {row.line}
-                </Text>
-              )}
-              <Code
-                text={row.text}
-                path={path}
-                size={size}
-                color={row.kind === "del" ? c.muted : undefined}
-                style={[{ paddingRight: 8 }, settings.wrap ? { flex: 1, flexShrink: 1 } : null, !settings.lineNumbers && { paddingLeft: 9 }, Platform.OS === "web" && ({ whiteSpace: settings.wrap ? "pre-wrap" : "pre", wordBreak: "break-word" } as object)]}
-              />
-            </Pressable>
-            {notes.filter((note) => note.side === row.side && note.endLine === row.line).map(noteRow)}
+            <DiffLine path={path} row={row} selected={selected} settings={settings} onTap={props.onTap} />
+            {notes.filter((note) => holds(row, note.side, note.endLine)).map(noteRow)}
             {props.composing && here && selected && (
               <Composer
-                label={low === high ? `Comment on line ${low}` : `Comment on lines ${low}–${high}`}
+                label={`Comment on ${selected.side === "deletions" ? "removed " : ""}${low === high ? `line ${low}` : `lines ${low}–${high}`}`}
                 initialKind={props.composeKind}
                 initialBody={props.composeText}
                 onKindChange={props.onKindChange}

@@ -33,7 +33,7 @@ const RETRIES_PATCH = lines(
   "@@ -1,4 +1,4 @@",
   " # Webhook retries",
   " ",
-  "-Deliveries are not retried.",
+  "-Deliveries are retried when the receiver answers with any error status.",
   "+Deliveries are retried when the receiver answers with a 5xx status.",
   " ",
   "@@ -11,1 +11,6 @@",

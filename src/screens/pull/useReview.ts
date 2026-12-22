@@ -9,7 +9,7 @@ import type { PullRequest } from "../../domain/pull-request.ts";
 import { parsePullRequestId } from "../../domain/pull-request.ts";
 import { inReadingOrder, isGenerated } from "../../domain/reading-order.ts";
 import type { SelectedLineRange } from "../../domain/range.ts";
-import { applyCommittedRange, tapRange } from "../../domain/selection.ts";
+import { tapSpan } from "../../domain/selection.ts";
 import { buildPrompt } from "../../domain/transcribe-prompt.ts";
 import { isViewed, withMark, type Marks } from "../../domain/viewed.ts";
 import { useApp } from "../../state/app.tsx";
@@ -41,8 +41,8 @@ function sameRange(a: SelectedLineRange, b: SelectedLineRange): boolean {
   );
 }
 
-function covers(range: SelectedLineRange, lineSide: LineSide, line: number): boolean {
-  return side(range) === lineSide && line >= Math.min(range.start, range.end) && line <= Math.max(range.start, range.end);
+function overlaps(range: SelectedLineRange, lineSide: LineSide, from: number, to: number): boolean {
+  return side(range) === lineSide && to >= Math.min(range.start, range.end) && from <= Math.max(range.start, range.end);
 }
 
 export function useReview(pull: PullRequest) {
@@ -119,10 +119,11 @@ export function useReview(pull: PullRequest) {
 
   // A tap on a line opens the comment under it. While it is open, a tap on another line extends
   // the range; a tap inside the range closes the composer and keeps its text.
-  const tap = (path: string, lineSide: LineSide, line: number) => {
+  // `line` to `endLine` is what the tapped row stands for: one line, except in merged prose.
+  const tap = (path: string, lineSide: LineSide, line: number, endLine = line) => {
     const current = selection?.path === path ? selection.range : null;
     if (current !== null) {
-      const range = applyCommittedRange(current, tapRange(line, lineSide));
+      const range = tapSpan(current, lineSide, line, endLine);
       if (range === null) {
         setSelection(null);
         return;
@@ -138,8 +139,8 @@ export function useReview(pull: PullRequest) {
       return;
     }
     const held = draftRef.current;
-    const resume = held !== null && held.path === path && covers(held.range, lineSide, line);
-    open(path, resume ? held.range : tapRange(line, lineSide));
+    const resume = held !== null && held.path === path && overlaps(held.range, lineSide, line, endLine);
+    open(path, resume ? held.range : tapSpan(null, lineSide, line, endLine)!);
   };
 
   // Closes the composer and keeps its text as the draft.
