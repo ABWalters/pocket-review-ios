@@ -97,7 +97,7 @@ test("leaves taps, line ranges, sheets, the composer and the screen edge alone",
   await line(4).tap();
   const range = page.getByText("Comment on lines 2–4");
   await expect(range).toBeVisible();
-  // The open composer keeps sideways swipes for itself.
+  // An open composer holds the tab, so nothing typed is left behind.
   await left(page);
   await expect(selected(page)).toHaveAccessibleName(/^Changes/);
   await expect(range).toBeVisible();

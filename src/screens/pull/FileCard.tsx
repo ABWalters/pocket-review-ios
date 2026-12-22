@@ -63,7 +63,8 @@ export function FileCard({
   latest.current = { review, onHunk };
   const handlers = useMemo(
     () => ({
-      onTap: (side: LineSide, line: number) => latest.current.review.tap(path, side, line),
+      onTap: (side: LineSide, line: number, endLine: number) =>
+        latest.current.review.tap(path, side, line, endLine),
       onHunk: (index: number, view: ViewRef | null) => latest.current.onHunk(path, index, view),
       onCancel: () => latest.current.review.closeComposer(),
       onAdd: (kind: DraftKind, body: string) => {

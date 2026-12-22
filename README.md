@@ -11,6 +11,14 @@ request; a Files sheet with list and tree, filters and fold commands; one collap
 in the reading tools (hold it for Collapse viewed); Viewed marks and Markdown preview; a Markdown
 reader and a sandboxed HTML viewer for artifacts; and voice comments.
 
+Added lines have a solid edge bar and `+`, removed lines a striped bar and `−`, and the changed words
+are highlighted. In Markdown and other prose, an old and a new paragraph that are alike share one
+row with tracked changes; the lower, red line number selects the removed lines. **View settings**
+can show them apart. Changes that only move whitespace or line breaks are dimmed (in Python, YAML
+and other files where spacing matters, only trailing spaces count), moved blocks are marked, and
+import-only and lock file hunks start folded. All of it is worked out on the device from the patch
+text.
+
 ## Set up
 
 Open **Settings** in the app and paste:
@@ -100,9 +108,24 @@ Go, signed in to the account that owns the Expo project, with:
 exp://u.expo.dev/f80e2383-fc88-4eef-b35f-2eb8201eec3d?runtime-version=exposdk%3A58.0.0&channel-name=expo-go
 ```
 
-[`expo-go-update.yml`](.eas/workflows/expo-go-update.yml) is an EAS Workflow that publishes each
-push to `main`. It runs once this repository is connected under the Expo project's **GitHub**
-settings; no token is stored in GitHub. It uses the free plan's CI/CD minutes.
+Every push to `main` publishes an update from the `publish` job in
+[`build.yml`](.github/workflows/build.yml). It runs after the web checks and does not wait for the
+macOS build. It reads the repository secret `EXPO_TOKEN`. Without that secret the job skips with a
+notice and nothing is published.
+
+Owner setup, once:
+
+1. Open [access tokens for `abwalters`](https://expo.dev/accounts/abwalters/settings/access-tokens)
+   (Expo account settings, **Access tokens**). You must be an Owner or Admin of the account.
+2. Create a **robot user** with the **Developer** role. Robot users cannot sign in and can only
+   use a token. Developer can release updates. If the `expo-go` channel is protected, give the
+   robot the **Release Manager** role instead ([protected resources](https://docs.expo.dev/eas/protected-resources.md)).
+3. Create an access token for the robot user and copy it. Treat it like a password: it can publish
+   to this account's projects.
+4. Save it as the secret: `gh secret set EXPO_TOKEN -R ABWalters/pocket-review-ios`, then paste the
+   token.
+
+The Expo GitHub connection (EAS Workflows) is no longer used by this repository.
 
 For TestFlight or development builds later: give each build profile in `eas.json` a channel
 (`preview`, `production`), and give those builds the `fingerprint` runtime version while the Expo Go
@@ -113,13 +136,21 @@ identifier).
 
 ## CI
 
-[`build.yml`](.github/workflows/build.yml) has two jobs. Neither uses secrets or an Apple account.
+[`build.yml`](.github/workflows/build.yml) has three jobs. Only **publish** uses a secret
+(`EXPO_TOKEN`). None uses an Apple account.
 
 - **web** (Linux, also on pull requests): dependency check, typecheck, unit tests, web export,
   Playwright.
+- **publish** (Linux, pushes and manual runs on `main` only, after **web**): `eas update` to the
+  `expo-go` channel. Runs are queued, not cancelled, so a running publish finishes and a newer one
+  publishes after it. An older waiting run is replaced. A run whose commit is no longer the newest on
+  `main` skips the publish, so an old re-run cannot overwrite a newer update.
 - **ios** (Apple silicon macOS): `expo prebuild`, a Release device build with signing off, an
   **unsigned** `.ipa` (it cannot be installed as it is), and Simulator screenshots of the inbox and
   of the demo pull request (`-openPR 12` is a launch argument for that). Artifacts are kept for 7 days.
+
+Rapid pushes to the same branch cancel the older **web** and **ios** runs, including a macOS build
+in progress. A newer run replaces it. **publish** is not cancelled this way.
 
 ## Later: signing and TestFlight
 
