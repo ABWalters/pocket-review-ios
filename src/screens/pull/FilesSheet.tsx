@@ -1,5 +1,5 @@
-// The Files sheet: progress, filters, the fold commands, and the list or tree of the filtered
-// files, one tap to any of them.
+// The files of a pull request: progress, filters, the fold commands, and the list or tree of the
+// filtered files, one tap to any of them. A sheet on the phone, a side panel on wide screens.
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Check, ChevronDown, ChevronRight } from "lucide-react-native";
@@ -13,22 +13,29 @@ import { c } from "../../ui/theme.ts";
 import type { Fold } from "./useFold.ts";
 import type { Review } from "./useReview.ts";
 
-export function FilesSheet({
-  review,
-  fold,
-  current,
-  onOpen,
-  onClose,
-}: {
+interface Props {
   review: Review;
   fold: Fold;
   current: string;
   onOpen: (path: string) => void;
-  onClose: () => void;
-}) {
+}
+
+export function FilesSheet({ onClose, ...props }: Props & { onClose: () => void }) {
+  return (
+    <Sheet title="Files" onClose={onClose}>
+      <Files {...props} />
+    </Sheet>
+  );
+}
+
+// `panel` keeps the filter, fold and sort controls behind one button, so the list is in view, and
+// wraps the chips instead of scrolling them sideways.
+export function Files({ review, fold, current, onOpen, panel }: Props & { panel?: boolean }) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const { files, shown, viewedCount, order, shape, filters, setFilters } = review;
   const { counts } = fold;
+  const [more, setMore] = useState(false);
+  const controls = !panel || more;
   const chip = (id: Chip) =>
     setFilters({
       ...filters,
@@ -64,8 +71,17 @@ export function FilesSheet({
     }),
     ...node.files.map((file) => row(file, depth)),
   ];
+  const chips = CHIPS.map(({ id, label }) => {
+          const on = filters.chips.includes(id);
+          return (
+            <Pressable key={id} accessibilityRole="button" aria-pressed={on} onPress={() => chip(id)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: on ? c.fg : c.line, backgroundColor: on ? c.fg : c.bg }}>
+              {on && <Check size={13} color={c.btnText} />}
+              <Text style={[type.uiMedium, on && { color: c.btnText }]}>{label}</Text>
+            </Pressable>
+          );
+        });
   return (
-    <Sheet title="Files" onClose={onClose}>
+    <>
       <View style={{ gap: 6 }}>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: c.track }}>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: c.fg, width: `${files.length ? (viewedCount / files.length) * 100 : 0}%` }} />
@@ -75,17 +91,19 @@ export function FilesSheet({
         </Text>
       </View>
       <SearchField placeholder="Filter by path" value={filters.query} onChangeText={(query) => setFilters({ ...filters, query })} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-        {CHIPS.map(({ id, label }) => {
-          const on = filters.chips.includes(id);
-          return (
-            <Pressable key={id} accessibilityRole="button" aria-pressed={on} onPress={() => chip(id)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: on ? c.fg : c.line, backgroundColor: on ? c.fg : c.bg }}>
-              {on && <Check size={13} color={c.btnText} />}
-              <Text style={[type.uiMedium, on && { color: c.btnText }]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      {panel && (
+        <Button kind="plain" label={more ? "Hide filters and sort" : "Filters and sort"} onPress={() => setMore(!more)} style={{ alignSelf: "flex-start" }} />
+      )}
+      {!controls && isFiltered(filters) && <Button label="Clear filters" kind="plain" onPress={() => setFilters(NO_FILTERS)} style={{ alignSelf: "flex-start" }} />}
+      {controls && (
+        <>
+      {panel ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{chips}</View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+          {chips}
+        </ScrollView>
+      )}
       {isFiltered(filters) && <Button label="Clear filters" kind="plain" onPress={() => setFilters(NO_FILTERS)} style={{ alignSelf: "flex-start" }} />}
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: c.line2 }}>
         <Button kind="plain" label="Collapse all" disabled={counts.open === 0} onPress={() => fold.run("collapse-all")} />
@@ -102,6 +120,8 @@ export function FilesSheet({
           </>
         )}
       </View>
+        </>
+      )}
       {list.length === 0 ? (
         <Notice title="No files match" body={`Nothing passes “${filterSummary(review.filters)}”. Remove a filter to see more.`} action="Clear filters" onAction={() => review.setFilters(NO_FILTERS)} />
       ) : shape === "tree" ? (
@@ -116,7 +136,7 @@ export function FilesSheet({
       ) : (
         <View>{list.map((file) => row(file))}</View>
       )}
-    </Sheet>
+    </>
   );
 }
 
