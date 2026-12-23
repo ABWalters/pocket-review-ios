@@ -3,7 +3,7 @@
 namespace readthrough
 
 @derive(Copy)
-pub enum Msg { Press { id: u64 }, Pan { by: i64 }, Input, Quit }
+pub enum Msg { Press { id: u64 }, Pan { by: i64 }, Resized { width: f32, height: f32 }, Input, Quit }
 
 /// Where a node sits: the room it has, its parent's direction, and the sideways pan.
 @derive(Copy)
@@ -70,7 +70,8 @@ fn natural_width(mut v: ui.View<Msg>, n: Node) -> f32 {
         }
     }
     let pad = padding(p)
-    std.num.max(p.min_w ?? 0.0, inner + pad.left + pad.right + 2.0 * (p.border_width ?? 0.0)) + margins
+    let edges = 2.0 * (p.border_width ?? 0.0) + (p.border_left ?? 0.0) + (p.border_right ?? 0.0)
+    std.num.max(p.min_w ?? 0.0, inner + pad.left + pad.right + edges) + margins
 }
 
 /// One run of equally styled code on one visual line.
@@ -149,7 +150,7 @@ fn boxed(n: Node, c: Ctx, width: f32, style: ui.StyleId) -> ui.Box {
         ui.Sizing.Fixed { pt: fixed }
     } else if p.max_w is .Some(max) && c.width > max {
         ui.Sizing.Fixed { pt: max }
-    } else if c.stretch || (p.w_full ?? false) {
+    } else if (c.stretch && !(p.self_start ?? false)) || (p.w_full ?? false) {
         ui.Sizing.Fill
     } else {
         ui.Sizing.Hug
@@ -176,6 +177,26 @@ fn boxed(n: Node, c: Ctx, width: f32, style: ui.StyleId) -> ui.Box {
     ui.Box { w, h, style, align, justify, gap: p.gap ?? 0.0, pad: padding(p), min_w: p.min_w ?? 0.0, min_h: p.min_h ?? 0.0 }
 }
 
+/// Single border sides, each a layer of the box's stack with one thin rectangle at its edge.
+fn draw_borders(mut v: ui.View<Msg>, p: Props) {
+    if p.border_top is .Some(thick) {
+        let rule = v.style(ui.Style { bg: color(p.border_top_color) })
+        v.col("top", ui.Box { h: ui.Sizing.Fill }) { mut v => v.rect("rule", ui.Box { h: ui.Sizing.Fixed { pt: thick }, style: rule }) }
+    }
+    if p.border_bottom is .Some(thick) {
+        let rule = v.style(ui.Style { bg: color(p.border_bottom_color) })
+        v.col("bottom", ui.Box { h: ui.Sizing.Fill, justify: ui.Justify.End }) { mut v => v.rect("rule", ui.Box { h: ui.Sizing.Fixed { pt: thick }, style: rule }) }
+    }
+    if p.border_left is .Some(thick) {
+        let rule = v.style(ui.Style { bg: color(p.border_left_color) })
+        v.row("left", ui.Box { h: ui.Sizing.Fill }) { mut v => v.rect("rule", ui.Box { w: ui.Sizing.Fixed { pt: thick }, h: ui.Sizing.Fill, style: rule }) }
+    }
+    if p.border_right is .Some(thick) {
+        let rule = v.style(ui.Style { bg: color(p.border_right_color) })
+        v.row("right", ui.Box { h: ui.Sizing.Fill, justify: ui.Justify.End }) { mut v => v.rect("rule", ui.Box { w: ui.Sizing.Fixed { pt: thick }, h: ui.Sizing.Fill, style: rule }) }
+    }
+}
+
 fn draw_container(mut v: ui.View<Msg>, n: Node, c: Ctx) {
     let p = n.props
     let pinned = false
@@ -192,7 +213,12 @@ fn draw_container(mut v: ui.View<Msg>, n: Node, c: Ctx) {
     let edge = p.border_width ?? 0.0
     let outer = boxed(n, c, width, style)
     let room = padding(p)
-    let pad = ui.Insets { left: room.left + edge, top: room.top + edge, right: room.right + edge, bottom: room.bottom + edge }
+    // Borders take room inside the box, as in React Native.
+    let pad = ui.Insets {
+        left: room.left + edge + (p.border_left ?? 0.0), top: room.top + edge + (p.border_top ?? 0.0)
+        right: room.right + edge + (p.border_right ?? 0.0), bottom: room.bottom + edge + (p.border_bottom ?? 0.0)
+    }
+    let sided = p.border_top is .Some(_) || p.border_right is .Some(_) || p.border_bottom is .Some(_) || p.border_left is .Some(_)
     let box = ui.Box { pad, ..outer }
     let inset = pad.left + pad.right
     let align = p.align_items ?? ""
@@ -212,8 +238,10 @@ fn draw_container(mut v: ui.View<Msg>, n: Node, c: Ctx) {
         v.scroll("s${n.id}", ui.Box { h: ui.Sizing.Fill, style }) { mut v =>
             draw_children(mut v, n, inner, false)
         }
-    } else if pinned {
-        v.col_ix(n.id, box) { mut v =>
+    } else if pinned || sided {
+        // Layers over the whole box, so borders and pinned children sit on its edges; the padding
+        // is the flowing layer's alone.
+        v.col_ix(n.id, ui.Box { pad: ui.Insets.unset(), gap: 0.0, ..box }) { mut v =>
             if press { v.on_click(Msg.Press { id: n.id }) }
             v.stack("layers", ui.Box { h: box.h }) { mut v =>
                 // React Native paints in tree order: pinned children ahead of the rest go under.
@@ -223,17 +251,18 @@ fn draw_container(mut v: ui.View<Msg>, n: Node, c: Ctx) {
                     first += 1u64
                 }
                 if n.kind == "row" {
-                    v.row("flow", ui.Box { h: box.h, gap: box.gap, align: box.align }) { mut v =>
+                    v.row("flow", ui.Box { h: box.h, gap: box.gap, align: box.align, justify: box.justify, pad, min_h: box.min_h }) { mut v =>
                         draw_children(mut v, n, inner, false)
                     }
                 } else {
-                    v.col("flow", ui.Box { h: box.h, gap: box.gap, align: box.align }) { mut v =>
+                    v.col("flow", ui.Box { h: box.h, gap: box.gap, align: box.align, justify: box.justify, pad, min_h: box.min_h }) { mut v =>
                         draw_children(mut v, n, inner, false)
                     }
                 }
                 for i in first..n.children.len() {
                     if n.children[i].props.pin is .Some(pin) { draw_pinned(mut v, n.children[i], pin, inner) }
                 }
+                draw_borders(mut v, p)
             }
         }
     } else if n.kind == "row" {
@@ -255,25 +284,10 @@ pub fn draw_node(mut v: ui.View<Msg>, n: Node, c: Ctx) {
     let inner = Ctx { width: std.num.max(0.0, c.width - margin.left - margin.right), ..c }
     let side = if p.center ?? false && !c.in_row { std.num.max(0.0, (c.width - std.num.min(c.width, p.max_w ?? c.width)) / 2.0) } else { 0.0 }
     let pad = ui.Insets { left: margin.left + side, top: margin.top, right: margin.right, bottom: margin.bottom }
-    let wrap = pad.left > 0.0 || pad.top > 0.0 || pad.right > 0.0 || pad.bottom > 0.0 || p.border_top is .Some(_) || p.border_left is .Some(_)
-    if wrap {
+    if pad.left > 0.0 || pad.top > 0.0 || pad.right > 0.0 || pad.bottom > 0.0 {
         let w = if c.in_row { ui.Sizing.Hug } else { ui.Sizing.Fill }
         let h = if (p.grow is .Some(_) && !c.in_row) || (c.in_row && c.tall && c.stretch) { ui.Sizing.Fill } else { ui.Sizing.Hug }
-        v.col_ix(n.id + 3_000_000_000u64, ui.Box { w, h, pad }) { mut v =>
-            if p.border_top is .Some(thick) && thick > 0.0 {
-                let rule = v.style(ui.Style { bg: color(p.border_color) })
-                v.rect("rule", ui.Box { h: ui.Sizing.Fixed { pt: thick }, style: rule })
-            }
-            if p.border_left is .Some(thick) && thick > 0.0 {
-                v.row("ruled", ui.Box { w }) { mut v =>
-                    let rule = v.style(ui.Style { bg: color(p.border_color) })
-                    v.rect("left", ui.Box { w: ui.Sizing.Fixed { pt: thick }, h: ui.Sizing.Fill, style: rule })
-                    draw_plain(mut v, n, Ctx { width: inner.width - thick, ..inner })
-                }
-            } else {
-                draw_plain(mut v, n, inner)
-            }
-        }
+        v.col_ix(n.id + 3_000_000_000u64, ui.Box { w, h, pad }) { mut v => draw_plain(mut v, n, inner) }
     } else {
         draw_plain(mut v, n, inner)
     }

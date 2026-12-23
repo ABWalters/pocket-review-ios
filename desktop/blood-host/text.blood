@@ -184,7 +184,7 @@ fn draw_text(mut v: ui.View<Msg>, n: Node, text: str, c: Ctx) {
             ui.Sizing.Fixed { pt: w }
         } else if c.in_row && (p.grow ?? 0.0) > 0.0 {
             ui.Sizing.Fixed { pt: c.width }
-        } else if (c.in_row && v.measure_text(text, font(p)) + pad.left + pad.right <= c.width + 0.5) || !c.stretch {
+        } else if (c.in_row && v.measure_text(text, font(p)) + pad.left + pad.right <= c.width + 0.5) || !c.stretch || (p.self_start ?? false) {
             ui.Sizing.Hug
         } else {
             ui.Sizing.Fill
@@ -202,7 +202,14 @@ fn draw_text(mut v: ui.View<Msg>, n: Node, text: str, c: Ctx) {
                 }
             }
         } else {
-            let h = if p.line_height is .Some(height) { ui.Sizing.Fixed { pt: height + pad.top + pad.bottom } } else { ui.Sizing.Hug }
+            let min = p.min_h ?? 0.0
+            let h = if p.line_height is .Some(height) {
+                ui.Sizing.Fixed { pt: std.num.max(min, height + pad.top + pad.bottom) }
+            } else if min > 0.0 {
+                ui.Sizing.Fixed { pt: min }
+            } else {
+                ui.Sizing.Hug
+            }
             v.col_ix(n.id, ui.Box { w: across, h, pad, style: ground, justify: ui.Justify.Center }) { mut v =>
                 v.text_box("t", text, if w is .Hug { ui.Sizing.Hug } else { ui.Sizing.Fill }, ui.Sizing.Hug, style)
             }

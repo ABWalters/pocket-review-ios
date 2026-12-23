@@ -42,6 +42,8 @@ function hex(value: unknown): string | undefined {
   return `#${rgb.slice(1, 4).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
 }
 
+const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
+
 function percent(value: unknown): number | undefined {
   const found = /^([\d.]+)%$/.exec(String(value));
   return found ? Number(found[1]) / 100 : undefined;
@@ -55,9 +57,16 @@ function layout(style: Props): Props {
     if (value === "100%") out[`${target}_full`] = true;
     else if (target === "w" && percent(value) !== undefined) out.w_pct = percent(value);
   }
-  // One border side, such as a list separator.
-  if (typeof style.borderTopWidth === "number") out.border_top = style.borderTopWidth;
-  if (typeof style.borderLeftWidth === "number") out.border_left = style.borderLeftWidth;
+  // Single border sides, such as separators and column dividers, each in its own colour.
+  for (const side of SIDES) {
+    const width = style[`border${side}Width`];
+    if (typeof width !== "number" || width <= 0) continue;
+    const name = `border_${side.toLowerCase()}`;
+    out[name] = width;
+    const color = hex(style[`border${side}Color`] ?? style.borderColor);
+    if (color) out[`${name}_color`] = color;
+  }
+  if (style.alignSelf === "flex-start") out.self_start = true;
   if (style.marginLeft === "auto") out.ml_auto = true;
   if (typeof style.flex === "number" && style.flex > 0) out.grow = style.flex;
   // React Native shadows, for Blood.
@@ -70,7 +79,7 @@ function layout(style: Props): Props {
   }
   const fill = hex(style.backgroundColor);
   if (fill) out.fill = fill;
-  const border = hex(style.borderColor ?? style.borderTopColor ?? style.borderLeftColor);
+  const border = hex(style.borderColor ?? style.borderTopColor);
   if (border) out.border_color = border;
   const color = hex(style.color);
   if (color) out.color = color;
@@ -152,12 +161,18 @@ export function encoder(presses: Map<number, () => void>) {
       const runs = spans(instance, {});
       let text = runs.map((run) => run.text).join("");
       if (type === "TextInput") text = String(props.value || props.placeholder || "");
+      // Inter has no ballot boxes; the nearest shapes it has.
+      text = text.replace(/\u2611/g, "\u2713").replace(/\u2610/g, "\u25a1");
       const upper = style.textTransform === "uppercase";
       mapped.text = upper ? text.toUpperCase() : text;
       if (runs.some((run) => run.color || run.fill)) mapped.spans = runs;
       if (props.numberOfLines === 1) mapped.truncate = true;
       if (props.numberOfLines) mapped.max_lines = props.numberOfLines;
-      return { ...base, kind: "text" };
+      const text_ = { ...base, kind: "text" as const };
+      if (!SIDES.some((side) => mapped[`border_${side.toLowerCase()}`])) return text_;
+      // Hosts draw borders on boxes only, so a bordered text goes in one.
+      const { text: _text, spans: _spans, ...box } = mapped;
+      return { id: instance.id + 4_000_000_000, kind: "col", key: null, props: box, children: [text_] };
     }
     const children = instance.children
       .filter((child): child is Instance => !isTextLeaf(child))

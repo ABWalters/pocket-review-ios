@@ -5,6 +5,7 @@ import Reconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants";
 import { DesktopApp } from "./entry.tsx";
 import { receive, send as write } from "./quickjs/stdio.ts";
+import { resize } from "./window-size.ts";
 import { encoder, isTextLeaf, type Child, type Instance, type Props, type TextLeaf } from "./encode.ts";
 
 type Container = { children: Instance[] };
@@ -183,11 +184,12 @@ const root = reconciler.createContainer(
 reconciler.updateContainer(<DesktopApp />, root, null, () => undefined);
 
 receive((line) => {
-  let event: { type?: string; id?: number };
+  let event: { type?: string; id?: number; width?: number; height?: number };
   try {
     event = JSON.parse(line) as typeof event;
   } catch {
     return;
   }
   if (event.type === "press" && typeof event.id === "number") presses.get(event.id)?.();
+  if (event.type === "resize" && event.width && event.height) resize(event.width, event.height);
 });
