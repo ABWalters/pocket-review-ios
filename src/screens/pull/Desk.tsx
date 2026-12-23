@@ -17,6 +17,7 @@ import type { Review } from "./useReview.ts";
 
 export const DESK_HEAD = 56;
 export const READ_BAR = 44;
+const SWITCH = 52;
 
 export type DeskView = Exclude<PullView, "notes">;
 
@@ -79,7 +80,7 @@ export function Desk({
       <View style={{ flex: 1, flexDirection: "row", minHeight: 0, paddingBottom: insets.bottom }}>
         <View style={{ width: wide ? 264 : 300, borderRightWidth: 1, borderRightColor: c.line }}>
           {!wide && (
-            <View style={{ padding: 8, paddingBottom: 0 }}>
+            <View style={{ height: SWITCH, padding: 8, paddingBottom: 0 }}>
               <Segmented
                 label="Side panel"
                 value={side}
@@ -88,17 +89,25 @@ export function Desk({
               />
             </View>
           )}
-          {wide || side === "files" ? files : comments}
+          {wide || side === "files" ? files : null}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
-        {wide && (
-          <View style={{ width: 312, borderLeftWidth: 1, borderLeftColor: c.line }}>
+        {/* Comments stay mounted here, so unsent text survives the switch and a resize. Narrower,
+            they are laid over the left panel. */}
+        <View
+          style={
+            wide
+              ? { width: 312, borderLeftWidth: 1, borderLeftColor: c.line }
+              : { position: "absolute", top: SWITCH, bottom: insets.bottom, left: 0, width: 299, backgroundColor: c.bg, display: side === "comments" ? "flex" : "none" }
+          }
+        >
+          {wide && (
             <View style={{ height: READ_BAR, justifyContent: "center", paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: c.line }}>
               <Eyebrow>Comments {drafts.length}</Eyebrow>
             </View>
-            {comments}
-          </View>
-        )}
+          )}
+          {comments}
+        </View>
       </View>
     </View>
   );

@@ -367,5 +367,14 @@ test("a wide screen previews beside the inbox and keeps files and comments besid
   await expect(page.getByRole("button", { name: "Copy 1 comment" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open src/retry.ts" })).toBeHidden();
   await shot(page, "desk-narrow");
+
+  // Unsent text stays through a switch of panels and a resize.
+  await page.getByRole("button", { name: "Add general comment" }).click();
+  await commentText(page).fill("Half written.");
+  await page.getByRole("button", { name: /^Files \d/ }).click();
+  await page.getByRole("button", { name: "Comments 1" }).click();
+  await expect(commentText(page)).toHaveValue("Half written.");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(commentText(page)).toHaveValue("Half written.");
   expect(errors).toEqual([]);
 });

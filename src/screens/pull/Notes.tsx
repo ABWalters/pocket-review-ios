@@ -1,5 +1,5 @@
 // Every comment in reading order, the text they become, and Copy.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { locationOf, type Draft } from "../../domain/draft.ts";
 import { orderDrafts, promptFor, type FeedbackStyle } from "../../domain/feedback.ts";
@@ -15,7 +15,8 @@ import type { Review } from "./useReview.ts";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-// `panel` scrolls by itself and keeps Copy at the bottom.
+// `panel` scrolls by itself, keeps Copy at the bottom, and keeps the general comment open when the
+// address moves on.
 export function Notes({ review, composing, onOpen, panel }: { review: Review; composing: boolean; onOpen: (note: Draft) => void; panel?: boolean }) {
   const app = useApp();
   const { pull, drafts } = review;
@@ -25,7 +26,14 @@ export function Notes({ review, composing, onOpen, panel }: { review: Review; co
   const notes = orderDrafts(pull.files, drafts);
   const changes = drafts.filter((draft) => draft.kind === "change").length;
   const prompt = promptFor(pull, drafts, style);
-  const close = () => navigate(pullHref(pull.id, "notes"));
+  const [held, setHeld] = useState(composing);
+  useEffect(() => {
+    if (composing) setHeld(true);
+  }, [composing]);
+  const close = () => {
+    setHeld(false);
+    if (composing || !panel) navigate(pullHref(pull.id, "notes"));
+  };
 
   const copy = async () => {
     const result = (await copyText(prompt)) ? "Copied" : (await shareText(prompt)) ? "Shared" : "Copy failed";
@@ -43,7 +51,7 @@ export function Notes({ review, composing, onOpen, panel }: { review: Review; co
           {plural(changes, "change")} to make, {plural(drafts.length - changes, "question")} to answer
         </Text>
       </View>
-      {composing ? (
+      {composing || (panel && held) ? (
         <Composer
           label="General comment"
           voicePrompt={review.voicePrompt}

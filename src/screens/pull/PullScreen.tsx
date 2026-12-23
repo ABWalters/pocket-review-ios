@@ -115,6 +115,19 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
   }, [shownView, changesDrawn]);
   useEffect(() => article.schedule(), [review.filters, review.files.map((file) => review.collapsed(file.path)).join()]);
 
+  // Crossing the breakpoint draws the tabs anew, at the top: go back to the file being read.
+  const wasDesk = useRef(desk);
+  useEffect(() => {
+    if (wasDesk.current === desk) return;
+    wasDesk.current = desk;
+    const { path } = article.position;
+    const read = article.offset.current > 0;
+    article.offset.current = 0;
+    if (!read || !path) return;
+    const timer = setTimeout(() => void article.toFile(path, false), 300);
+    return () => clearTimeout(timer);
+  }, [desk]);
+
   const reading = shownView === "artifacts" && view === "artifacts" && artifact !== null;
 
   const openFile = (path: string) => {
