@@ -350,3 +350,22 @@ for (const width of [320, 360, 390, 430]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("a wide screen previews beside the inbox and keeps files and comments beside the diff", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start reading" }).click();
+  await line(page, "additions", 2).click();
+  await addComment(page, "Cap the jitter too.");
+  await expect(page.getByRole("button", { name: "Copy 1 comment" })).toBeVisible();
+  await shot(page, "desk-wide");
+
+  // Narrower, one panel switches between the two.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByRole("button", { name: "Open src/retry.ts" })).toBeVisible();
+  await page.getByRole("button", { name: "Comments 1" }).click();
+  await expect(page.getByRole("button", { name: "Copy 1 comment" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open src/retry.ts" })).toBeHidden();
+  await shot(page, "desk-narrow");
+  expect(errors).toEqual([]);
+});

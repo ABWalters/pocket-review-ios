@@ -22,7 +22,8 @@ import { c, gutter } from "../../ui/theme.ts";
 import { ArtifactMeta, CommitText } from "./Artifacts.tsx";
 import type { Review } from "./useReview.ts";
 
-export function ArtifactReader({ review, number }: { review: Review; number: number }) {
+// `embedded` sits inside a frame that already keeps clear of the screen's top edge.
+export function ArtifactReader({ review, number, embedded }: { review: Review; number: number; embedded?: boolean }) {
   const app = useApp();
   const insets = useSafeAreaInsets();
   const { pull } = review;
@@ -62,7 +63,7 @@ export function ArtifactReader({ review, number }: { review: Review; number: num
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: insets.top, paddingHorizontal: gutter, paddingBottom: insets.bottom + 100, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: embedded ? 8 : insets.top, paddingHorizontal: gutter, paddingBottom: insets.bottom + 100, gap: 14 }}>
         {bar}
         {!artifact ? (
           doc.error ? (

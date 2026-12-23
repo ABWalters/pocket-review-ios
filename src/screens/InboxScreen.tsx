@@ -12,14 +12,21 @@ import { useApp } from "../state/app.tsx";
 import { useResource } from "../state/resource.ts";
 import { navigate } from "../state/router";
 import { Button, Eyebrow, IconButton, Meta, Notice, Skeleton, type } from "../ui/common.tsx";
+import { useLayout } from "../ui/layout.ts";
 import { c, gutter } from "../ui/theme.ts";
+import { InboxPreview } from "./InboxPreview.tsx";
 import { RepoFilterSheet } from "./RepoFilterSheet.tsx";
+
+// The row last previewed on a wide screen, kept while a pull request is open.
+let picked = "";
 
 export function InboxScreen({ repos }: { repos: readonly string[] }) {
   const app = useApp();
   const insets = useSafeAreaInsets();
   const [pages, setPages] = useState(1);
   const [filtering, setFiltering] = useState(false);
+  const { desk, wide } = useLayout();
+  const [chosen, setChosen] = useState(picked);
   const pulls = useResource(app.source, `list:${app.extraRepos.join()}`, () =>
     app.source.listOpenPulls(app.extraRepos),
   );
@@ -37,31 +44,44 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     navigate(listHref(next));
   };
   const tokens = splitTokens(selected, 2);
+  const previewed = items.find((pull) => pull.id === chosen)?.id ?? items[0]?.id;
+  const open = (id: string) => {
+    if (!desk) return navigate(pullHref(id));
+    picked = id;
+    setChosen(id);
+  };
 
-  return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", padding: gutter, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 16 }}
-      refreshControl={<RefreshControl refreshing={pulls.loading && !!pulls.data} onRefresh={pulls.reload} />}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1 }}>
-          <Eyebrow>Open pull requests</Eyebrow>
-        </View>
+  const actions = (
+    <>
         <IconButton label="Refresh" onPress={pulls.reload} disabled={pulls.loading}>
           <RefreshCw size={18} color={c.fg2} />
         </IconButton>
         <IconButton label="Settings" onPress={() => navigate("#/settings")}>
           <Settings size={20} color={c.fg2} />
         </IconButton>
-      </View>
+    </>
+  );
+  const list = (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", padding: desk ? 16 : gutter, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 16 }}
+      refreshControl={<RefreshControl refreshing={pulls.loading && !!pulls.data} onRefresh={pulls.reload} />}
+    >
+      {!desk && (
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <View style={{ flex: 1 }}>
+            <Eyebrow>Open pull requests</Eyebrow>
+          </View>
+          {actions}
+        </View>
+      )}
       {app.demo && (
         <Pressable accessibilityRole="button" onPress={() => navigate("#/settings")} style={{ padding: 12, borderRadius: 6, backgroundColor: c.track }}>
           <Text style={type.ui}>Demo data, all made up. Add a GitHub token in Settings ›</Text>
         </Pressable>
       )}
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-        <Text role="heading" style={[type.display, { flex: 1 }]}>
+        <Text role="heading" style={[desk ? type.heading : type.display, { flex: 1 }]}>
           {!page ? "Open pull requests" : selected.length > 0 ? `${page.matching} of ${page.open} to read.` : `${page.open} to read.`}
         </Text>
         {page && (
@@ -78,6 +98,7 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
             )}
           </IconButton>
         )}
+        {desk && <View style={{ flexDirection: "row" }}>{actions}</View>}
       </View>
       {page && selected.length > 0 && (
         <View style={{ gap: 8 }}>
@@ -113,13 +134,17 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
               key={pull.id}
               testID="pull-row"
               accessibilityRole="link"
-              onPress={() => navigate(pullHref(pull.id))}
-              style={{ padding: 14, gap: 6, borderTopWidth: index ? 1 : 0, borderTopColor: c.line2 }}
+              aria-current={desk && pull.id === previewed ? "true" : undefined}
+              onPress={() => open(pull.id)}
+              style={[
+                { padding: 14, gap: 6, borderTopWidth: index ? 1 : 0, borderTopColor: c.line2 },
+                desk && { paddingLeft: 11, borderLeftWidth: 3, borderLeftColor: pull.id === previewed ? c.fg : "transparent", backgroundColor: pull.id === previewed ? c.track : c.bg },
+              ]}
             >
               <Text style={type.meta}>
                 {String(index + 1).padStart(2, "0")} · {pull.repo} · #{pull.number}
               </Text>
-              <Text style={type.subhead}>{pull.title}</Text>
+              <Text style={[type.subhead, desk && { fontSize: 16, lineHeight: 21 }]}>{pull.title}</Text>
               <View style={{ flexDirection: "row", gap: 6 }}>
                 <Meta>{pull.author}</Meta>
                 <Meta>{timeAgo(pull.updatedAt)}</Meta>
@@ -140,5 +165,12 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
         />
       )}
     </ScrollView>
+  );
+  if (!desk) return list;
+  return (
+    <View style={{ flex: 1, flexDirection: "row", backgroundColor: c.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
+      <View style={{ width: wide ? 400 : 340, borderRightWidth: 1, borderRightColor: c.line }}>{list}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>{previewed && <InboxPreview key={previewed} id={previewed} />}</View>
+    </View>
   );
 }

@@ -1,6 +1,6 @@
 // Every comment in reading order, the text they become, and Copy.
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { locationOf, type Draft } from "../../domain/draft.ts";
 import { orderDrafts, promptFor, type FeedbackStyle } from "../../domain/feedback.ts";
 import { pullHref } from "../../domain/route.ts";
@@ -15,7 +15,8 @@ import type { Review } from "./useReview.ts";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-export function Notes({ review, composing, onOpen }: { review: Review; composing: boolean; onOpen: (note: Draft) => void }) {
+// `panel` scrolls by itself and keeps Copy at the bottom.
+export function Notes({ review, composing, onOpen, panel }: { review: Review; composing: boolean; onOpen: (note: Draft) => void; panel?: boolean }) {
   const app = useApp();
   const { pull, drafts } = review;
   const [style, setStyle] = useState<FeedbackStyle>("full");
@@ -32,11 +33,12 @@ export function Notes({ review, composing, onOpen }: { review: Review; composing
     setTimeout(() => setStatus(""), 2000);
   };
 
-  return (
+  const copyButton = <Button label={status || `Copy ${plural(notes.length, "comment")}`} kind="primary" onPress={() => void copy()} />;
+  const body = (
     <View style={{ gap: 16 }}>
       <View style={{ gap: 4 }}>
-        <Eyebrow>Comments</Eyebrow>
-        <Text role="heading" style={type.heading}>Hand off to an agent</Text>
+        {!panel && <Eyebrow>Comments</Eyebrow>}
+        {!panel && <Text role="heading" style={type.heading}>Hand off to an agent</Text>}
         <Text style={type.body}>
           {plural(changes, "change")} to make, {plural(drafts.length - changes, "question")} to answer
         </Text>
@@ -69,7 +71,7 @@ export function Notes({ review, composing, onOpen }: { review: Review; composing
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
             <Segmented label="Prompt style" value={style} onChange={setStyle} options={[{ value: "full", label: "Full" }, { value: "compact", label: "Compact" }]} />
-            <Button label={status || `Copy ${plural(notes.length, "comment")}`} kind="primary" onPress={() => void copy()} />
+            {!panel && copyButton}
           </View>
           <Button label={preview ? "Hide prompt preview" : "Prompt preview"} kind="plain" onPress={() => setPreview(!preview)} style={{ alignSelf: "flex-start" }} />
           {preview && (
@@ -79,6 +81,13 @@ export function Notes({ review, composing, onOpen }: { review: Review; composing
           )}
         </>
       )}
+    </View>
+  );
+  if (!panel) return body;
+  return (
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12 }}>{body}</ScrollView>
+      {notes.length > 0 && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: c.line }}>{copyButton}</View>}
     </View>
   );
 }

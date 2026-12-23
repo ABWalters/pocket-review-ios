@@ -8,17 +8,20 @@ import { parsePullRequestId, type PullRequest } from "../../domain/pull-request.
 import { pullHref, type PullView } from "../../domain/route.ts";
 import { describeError } from "../../github/source.ts";
 import { useApp } from "../../state/app.tsx";
+import { takeFolder } from "../../state/intent.ts";
 import { useResource } from "../../state/resource.ts";
 import { navigate } from "../../state/router";
 import { Button, IconButton, Notice, Skeleton } from "../../ui/common.tsx";
+import { useLayout } from "../../ui/layout.ts";
 import { c, gutter } from "../../ui/theme.ts";
 import { ArtifactReader } from "./ArtifactReader.tsx";
 import { Artifacts } from "./Artifacts.tsx";
 import { BottomPill } from "./BottomPill.tsx";
 import { ArticleHead, Changes } from "./Changes.tsx";
 import { headerProps } from "./FileCard.tsx";
+import { Desk, DESK_HEAD, READ_BAR, ReadingBar, type DeskView } from "./Desk.tsx";
 import { FileHeader } from "./FileHeader.tsx";
-import { FilesSheet } from "./FilesSheet.tsx";
+import { Files, FilesSheet } from "./FilesSheet.tsx";
 import { Notes } from "./Notes.tsx";
 import { Overview } from "./Overview.tsx";
 import { ViewSheet } from "./SettingsSheets.tsx";
@@ -29,6 +32,8 @@ import { useFold } from "./useFold.ts";
 import { useKeyboardOpen } from "../../platform/keyboard";
 import { useReview } from "./useReview.ts";
 import { ArrowLeft } from "lucide-react-native";
+
+const hidden = Platform.OS === "web" ? ({ visibility: "hidden" } as object) : { opacity: 0 };
 
 interface Props {
   readonly id: string;
@@ -71,23 +76,34 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
   // Where each tab was last scrolled to, to tell which way it is going.
   const lastY = useRef<Partial<Record<PullView, number>>>({});
   const keyboard = useKeyboardOpen();
-  const inset = insets.top + (topHidden ? 0 : TOP_ROW);
+  const { desk } = useLayout();
+  // On a wide screen the comments are a panel, so their address leaves the middle as it was.
+  const main = useRef<DeskView>("changes");
+  if (view !== "notes") main.current = view;
+  const shownView: PullView = desk ? main.current : view;
+  const inset = insets.top + (desk ? DESK_HEAD + READ_BAR : topHidden ? 0 : TOP_ROW);
   const article = useArticle(review.shown, review.collapsed, inset);
   const fold = useFold(review, article);
   const target = useRef<string | null>(null);
 
-  const index = TABS.findIndex((tab) => tab.view === view);
+  const index = TABS.findIndex((tab) => tab.view === shownView);
   const pager = usePager(index);
   const changesDrawn = pager.drawn.has(TABS.findIndex((tab) => tab.view === "changes"));
   const jumped = useRef(false);
 
   useEffect(() => setTopHidden(false), [view]);
+  useEffect(() => {
+    const folder = takeFolder(pull.id);
+    if (folder === null) return;
+    review.setFilters({ ...NO_FILTERS, query: folder });
+    target.current = review.files.find((file) => topFolderOf(file.path) === folder)?.path ?? null;
+  }, []);
   // Changes is first placed at the first unviewed file, while it may still be off screen, and
   // then stays where the reader left it unless a file was asked for.
   useEffect(() => {
     if (!changesDrawn) return;
-    if (view === "changes") article.schedule();
-    const asked = view === "changes" ? target.current : null;
+    if (shownView === "changes") article.schedule();
+    const asked = shownView === "changes" ? target.current : null;
     if (!asked && jumped.current) return;
     const path = asked ?? (review.viewedCount > 0 ? review.shown.find((file) => !file.viewed)?.path : undefined);
     const timer = setTimeout(() => {
@@ -96,27 +112,27 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
       if (path) void article.toFile(path, asked !== null);
     }, 150);
     return () => clearTimeout(timer);
-  }, [view, changesDrawn]);
+  }, [shownView, changesDrawn]);
   useEffect(() => article.schedule(), [review.filters, review.files.map((file) => review.collapsed(file.path)).join()]);
 
-  const reading = view === "artifacts" && artifact !== null;
+  const reading = shownView === "artifacts" && view === "artifacts" && artifact !== null;
 
   const openFile = (path: string) => {
     // A filter that hides the file would leave nothing to scroll to.
     if (!review.shown.some((file) => file.path === path)) review.setFilters(NO_FILTERS);
     review.fold(path, false);
     setSheet(null);
-    if (view === "changes") void article.toFile(path);
+    if (shownView === "changes") void article.toFile(path);
     else {
       target.current = path;
       navigate(pullHref(pull.id, "changes"));
     }
   };
-  const pinned = view === "changes" && article.position.pinned ? headerProps(review, article.position.pinned) : null;
+  const pinned = shownView === "changes" && article.position.pinned ? headerProps(review, article.position.pinned) : null;
 
   const tabPage = (at: number) => {
     const tab = TABS[at]!.view;
-    const current = tab === view;
+    const current = tab === shownView;
     return (
       <ScrollView
         ref={tab === "changes" ? article.scroll : undefined}
@@ -137,12 +153,14 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
         onContentSizeChange={tab === "changes" ? article.schedule : undefined}
         // On web the browser keeps vertical panning and leaves sideways swipes to the tabs.
         style={Platform.OS === "web" ? ({ touchAction: "pan-y" } as object) : undefined}
-        contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: insets.top + TOP_ROW + 8, paddingHorizontal: tab === "changes" ? 12 : gutter, paddingBottom: insets.bottom + 110, gap: 16 }}
+        contentContainerStyle={[{ width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: insets.top + TOP_ROW + 8, paddingHorizontal: tab === "changes" ? 12 : gutter, paddingBottom: insets.bottom + 110, gap: 16 }, desk && { paddingTop: tab === "changes" ? 12 : gutter, paddingBottom: 40 }, desk && tab === "changes" && { maxWidth: "100%" }]}
       >
-        {tab !== "overview" && <ArticleHead review={review} />}
+        {tab !== "overview" && !desk && <ArticleHead review={review} />}
         {tab === "overview" && (
           <Overview
             review={review}
+            columns={desk ? 1 : undefined}
+            onRead={desk ? () => navigate(pullHref(pull.id, "changes")) : undefined}
             onFolder={(folder) => {
               review.setFilters({ ...NO_FILTERS, query: folder });
               target.current = review.files.find((file) => topFolderOf(file.path) === folder)?.path ?? null;
@@ -160,13 +178,48 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
     );
   };
 
+  const sheets = sheet === "view" && <ViewSheet onClose={() => setSheet(null)} />;
+  const artifactCount = artifacts.data?.artifacts.length ?? 0;
+  if (desk) {
+    return (
+      <>
+        <Desk
+          review={review}
+          view={view}
+          shown={main.current}
+          artifacts={artifactCount}
+          onSettings={() => setSheet("view")}
+          files={
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12, gap: 12 }}>
+              <Files panel review={review} fold={fold} current={article.position.path} onOpen={openFile} />
+            </ScrollView>
+          }
+          comments={<Notes panel review={review} composing={compose && view === "notes"} onOpen={(note) => openFile(note.path)} />}
+        >
+          {shownView === "changes" && <ReadingBar review={review} article={article} fold={fold} />}
+          <View aria-hidden={reading} pointerEvents={reading ? "none" : "auto"} style={[{ flex: 1 }, reading && hidden]}>
+            <TabPager pager={pager} count={TABS.length - 1} enabled={false} covered={reading} onDrag={() => {}} onSwipe={() => {}}>
+              {tabPage}
+            </TabPager>
+          </View>
+          {reading && (
+            <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: c.bg }}>
+              <ArtifactReader embedded review={review} number={artifact} />
+            </View>
+          )}
+        </Desk>
+        {sheets}
+      </>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {/* The tabs stay mounted under the artifact reader, so coming back finds them as left. */}
       <View
         aria-hidden={reading}
         pointerEvents={reading ? "none" : "auto"}
-        style={[{ flex: 1 }, reading && (Platform.OS === "web" ? ({ visibility: "hidden" } as object) : { opacity: 0 })]}
+        style={[{ flex: 1 }, reading && hidden]}
       >
         <TabPager
           pager={pager}
@@ -187,7 +240,7 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
                 id={pull.id}
                 view={view}
                 at={pager.pill}
-                counts={{ changes: pull.files.length, artifacts: artifacts.data?.artifacts.length ?? 0, notes: review.drafts.length }}
+                counts={{ changes: pull.files.length, artifacts: artifactCount, notes: review.drafts.length }}
                 onSettings={() => setSheet("view")}
               />
             </View>
@@ -224,7 +277,7 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
         {sheet === "files" && (
           <FilesSheet review={review} fold={fold} current={article.position.path} onOpen={openFile} onClose={() => { Keyboard.dismiss(); setSheet(null); }} />
         )}
-        {sheet === "view" && <ViewSheet onClose={() => setSheet(null)} />}
+        {sheets}
       </View>
       {reading && (
         <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: c.bg }}>
