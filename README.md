@@ -122,7 +122,7 @@ Owner setup, once:
    robot the **Release Manager** role instead ([protected resources](https://docs.expo.dev/eas/protected-resources.md)).
 3. Create an access token for the robot user and copy it. Treat it like a password: it can publish
    to this account's projects.
-4. Save it as the secret: `gh secret set EXPO_TOKEN -R ABWalters/pocket-review-ios`, then paste the
+4. Save it as the secret: `gh secret set EXPO_TOKEN -R ABWalters/readthrough`, then paste the
    token.
 
 The Expo GitHub connection (EAS Workflows) is no longer used by this repository.
@@ -139,7 +139,10 @@ Runtime versions: store builds use the app version (`runtimeVersion` is `appVers
 - **publish** (Linux, pushes and manual runs on `main` only, after **web**): `eas update` to the
   `expo-go` channel, with `READTHROUGH_EXPO_GO=1` so Expo Go gets its SDK runtime. Runs are queued, not cancelled, so a running publish finishes and a newer one
   publishes after it. An older waiting run is replaced. A run whose commit is no longer the newest on
-  `main` skips the publish, so an old re-run cannot overwrite a newer update.
+  `main` skips the publish, so an old re-run cannot overwrite a newer update. It then compares the
+  commit's native fingerprint with the newest finished production iOS build. If they match, it
+  publishes to the `production` channel (the TestFlight app). Otherwise it warns and publishes nothing
+  (see [TestFlight](#testflight)).
 - **ios** (Apple silicon macOS): `expo prebuild`, a Release device build with signing off, an
   **unsigned** `.ipa` (it cannot be installed as it is), and Simulator screenshots of the inbox and
   of the demo pull request (`-openPR 12` is a launch argument for that). Artifacts are kept for 7 days.
@@ -173,10 +176,20 @@ What the first run asks, in order. This is from the EAS CLI prompts; the run its
 
 The build runs on EAS servers, then the file is sent to App Store Connect. After Apple finishes processing it, add testers under **TestFlight** in App Store Connect.
 
-Updates, for JavaScript and asset changes only:
+Updates, for JavaScript and asset changes only. Every push to `main` publishes to the `production`
+channel automatically, if the native code matches the newest finished production build. The `publish`
+job compares the native fingerprint of the commit (`eas fingerprint:generate`) with the one in that
+build (`eas build:list`), through [`scripts/production-update-gate.mjs`](scripts/production-update-gate.mjs).
+If they differ, or the check fails, the job warns and publishes nothing. Then a new build is needed:
 
 ```sh
-eas update --channel production --environment production --message "what changed"
+npx testflight --profile production
+```
+
+To publish by hand:
+
+```sh
+eas update --channel production --environment production --platform ios --message "what changed"
 ```
 
 An update reaches only production builds with the same app version (`1.0.0`). Bump `expo.version` in `app.json` and make a new build when native code changes: an Expo module, a plugin, a permission, the icon or the bundle ID.
