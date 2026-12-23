@@ -16,6 +16,12 @@ stage="$out/stage"
 rm -rf "$stage"
 mkdir -p "$stage/pkg" "$stage/app"
 cp -R "$src/pkg/." "$stage/pkg/"
+# Releases up to v0.0.20 stub out stdin watching on Linux: `ui` then polls and redraws every frame,
+# using a tenth of a core while idle. Take upstream's fix until a release has it.
+fix=41baa1c936a72866a49ec415e667473a18c62909
+git -C "$src" fetch -q --depth 2 origin "$fix"
+git -C "$src" diff "$fix^" "$fix" -- pkg/ui ':!*_tests.blood' ':!*.md' |
+  patch -s -p1 -d "$stage"
 cp -R "$here/blood-host" "$stage/app/readthrough"
 mkdir -p "$out/fonts"
 for face in inter/400Regular/Inter_400Regular inter/500Medium/Inter_500Medium \
