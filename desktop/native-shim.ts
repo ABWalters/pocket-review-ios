@@ -1,5 +1,4 @@
 import React from "react";
-import { WINDOW } from "./encode.ts";
 
 export const View = "View";
 export const Text = "Text";
@@ -30,6 +29,6 @@ export const LogBox = { ignoreLogs: () => undefined };
 export const Platform = { OS: "linux", select: <T,>(value: { default?: T; web?: T; ios?: T; android?: T }): T | undefined => value.default };
 export const Linking = { openURL: () => undefined };
 export const StyleSheet = { create: <T,>(styles: T): T => styles };
-export const useWindowDimensions = () => ({ ...WINDOW, scale: 1, fontScale: 1 });
+export { useWindowDimensions } from "./window-size.ts";
 
 export default React;

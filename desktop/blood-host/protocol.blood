@@ -68,6 +68,13 @@ pub struct Props {
     w_pct: Option<f32>
     ml_auto: Option<bool>
     border_left: Option<f32>
+    border_right: Option<f32>
+    border_bottom: Option<f32>
+    border_top_color: Option<str>
+    border_left_color: Option<str>
+    border_right_color: Option<str>
+    border_bottom_color: Option<str>
+    self_start: Option<bool>
     line_height: Option<f32>
     shadow_alpha: Option<f32>
     shadow_blur: Option<f32>

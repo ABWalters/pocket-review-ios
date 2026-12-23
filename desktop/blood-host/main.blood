@@ -51,6 +51,16 @@ fn receive(mut s: State) -> bool needs { std.sys.Stdio, std.os.Libc } {
     true
 }
 
+/// Writes one line to the helper. False once it is gone.
+fn send(line: std.bytes.Bytes) -> bool needs { std.sys.Stdio } {
+    try {
+        std.sys.Stdio.write_out(line.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
 fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Stdio, std.os.Libc } {
     match move msg {
         .Press { id } => {
@@ -58,7 +68,17 @@ fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.S
             out.push_str("{\"type\":\"press\",\"id\":")
             out.push_u64(id)
             out.push_str("}\n")
-            try { std.sys.Stdio.write_out(out.view_of())? } catch { std.sys.IoError { .. } => cmds.quit() }
+            if !send(out) { cmds.quit() }
+        }
+        // The screens pick their layout from the window's size.
+        .Resized { width, height } => {
+            let out = std.bytes.Bytes.new()
+            out.push_str("{\"type\":\"resize\",\"width\":")
+            out.push_u64(width.to_u64())
+            out.push_str(",\"height\":")
+            out.push_u64(height.to_u64())
+            out.push_str("}\n")
+            if !send(out) { cmds.quit() }
         }
         // Sideways scrolling: one offset in characters, shared by every unwrapped diff.
         .Pan { by } => s.pan = std.num.max(0i64, s.pan.to_i64() + by).to_u64()
@@ -99,6 +119,7 @@ pub fn main() -> u8 {
                     mut state,
                     { s, mut sh =>
                         sh.window(ui.app.MAIN, "Readthrough", 960.0, 760.0)
+                        sh.on_change({ info => Msg.Resized { width: info.w, height: info.h } })
                         sh.on_close(Msg.Quit)
                         sh.fd(0i32, Msg.Input)
                     },
