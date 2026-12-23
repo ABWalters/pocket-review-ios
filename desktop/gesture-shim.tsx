@@ -1,8 +1,22 @@
 // Reanimated, worklets and gesture handler: no animation or swiping on the desktop.
-import { useRef, type ReactNode } from "react";
+import { useReducer, useState, type ReactNode } from "react";
 
 export default { View: "View" };
-export const useSharedValue = <T,>(value: T) => useRef({ value }).current;
+// No animation, but a change still has to draw: nothing else would rerun `useAnimatedStyle`.
+export function useSharedValue<T>(initial: T) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  return useState(() => {
+    let value = initial;
+    return {
+      get value() { return value; },
+      set value(next: T) {
+        if (Object.is(next, value)) return;
+        value = next;
+        redraw();
+      },
+    };
+  })[0];
+}
 export const useAnimatedStyle = <T,>(style: () => T) => style();
 export const withTiming = <T,>(value: T) => value;
 export const withSequence = <T,>(...values: T[]) => values[values.length - 1];

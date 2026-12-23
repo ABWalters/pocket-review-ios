@@ -87,3 +87,12 @@ test "arrow keys pan sideways" {
     let _ = w.input_with(mut s, .Key { key: ui.KeyIn.Right }, window, panned)
     assert s.pan == 8u64
 }
+
+test "code wraps between words and keeps symbols apart" {
+    let spans: Vec<readthrough.Span> = [readthrough.Span { text: "ab >= cd", color: .None, fill: .None }]
+    let wrapped = readthrough.lines(spans, 6u64, 0u64)
+    assert wrapped.len() == 2u64
+    assert wrapped[0u64].len() == 2u64
+    assert wrapped[0u64][1u64].text == "= "
+    assert wrapped[1u64][0u64].text == "cd"
+}

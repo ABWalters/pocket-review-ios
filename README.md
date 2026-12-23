@@ -140,7 +140,9 @@ Gaps in Blood's `ui` on Linux, as of v0.0.19:
 | No rich text. | The host lays coloured code out as monospace columns. |
 | No screen reader support on Linux. | The window is not accessible. |
 | No input method under Wayland. | Text entry, such as comments, would not support CJK or compose input. |
-| No font fallback for symbols. | Icons are short words or basic arrows. |
+| No line height or letter spacing. | The host breaks paragraphs into lines itself. Tightly spaced headings are a little wider than in the app. |
+| No ligature switch. | Symbols are drawn one at a time, so `>=` stays two characters. |
+| No dashed lines on a stretched edge. | The striped bar on removed lines is solid. |
 
 ### On an iPhone with Expo Go
 

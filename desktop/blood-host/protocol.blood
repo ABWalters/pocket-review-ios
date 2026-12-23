@@ -11,7 +11,17 @@ pub struct Node { id: u64, kind: str, props: Props, children: Vec<Node> = [] }
 pub struct Span { text: str, color: Option<str>, fill: Option<str> }
 
 @derive(std.Json, Copy)
-pub struct Pin { top: Option<f32>, left: Option<f32>, right: Option<f32>, bottom: Option<f32> }
+pub struct Pin {
+    top: Option<f32>
+    left: Option<f32>
+    right: Option<f32>
+    bottom: Option<f32>
+    left_pct: Option<f32>
+}
+
+/// Polylines in a 24 x 24 box, each `x, y, x, y, ...`.
+@derive(std.Json)
+pub struct Icon { size: f32, width: f32, lines: Vec<Vec<f32>> }
 
 @derive(std.Json)
 pub struct Props {
@@ -54,4 +64,12 @@ pub struct Props {
     text: Option<str>
     spans: Option<Vec<Span>>
     pin: Option<Pin>
+    icon: Option<Icon>
+    w_pct: Option<f32>
+    ml_auto: Option<bool>
+    border_left: Option<f32>
+    line_height: Option<f32>
+    shadow_alpha: Option<f32>
+    shadow_blur: Option<f32>
+    shadow_dy: Option<f32>
 }

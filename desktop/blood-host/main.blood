@@ -7,6 +7,19 @@ pub struct State {
     pan: u64 = 0u64
 }
 
+/// The app's own typefaces, copied next to the binary by `build-blood.sh`.
+const FONTS: str = "@FONTS@"
+
+fn fonts() -> ui.app.FontSet {
+    let set = ui.app.FontSet.new()
+    set.add(REGULAR, "${FONTS}/Inter_400Regular.ttf")
+    set.add(MEDIUM, "${FONTS}/Inter_500Medium.ttf")
+    set.add(SEMIBOLD, "${FONTS}/Inter_600SemiBold.ttf")
+    set.add(BOLD, "${FONTS}/Inter_700Bold.ttf")
+    set.add(MONO, "${FONTS}/JetBrainsMono_400Regular.ttf")
+    set
+}
+
 /// Whether a read of stdin would return at once. The window can wake again for data already read,
 /// and a blocking read there would freeze it.
 fn readable() -> bool needs { std.os.Libc } {
@@ -79,6 +92,7 @@ pub fn main() -> u8 {
         provide { ui.WindowHost, std.os.Libc } {
             let r = ui.app.Runner.open<ui.app.Main, Msg>()
             defer r.close()
+            r.set_fonts(fonts())
             let state = State { pending: std.bytes.Bytes.new() }
             loop {
                 let more = r.next(

@@ -17,6 +17,13 @@ rm -rf "$stage"
 mkdir -p "$stage/pkg" "$stage/app"
 cp -R "$src/pkg/." "$stage/pkg/"
 cp -R "$here/blood-host" "$stage/app/readthrough"
+mkdir -p "$out/fonts"
+for face in inter/400Regular/Inter_400Regular inter/500Medium/Inter_500Medium \
+  inter/600SemiBold/Inter_600SemiBold inter/700Bold/Inter_700Bold \
+  jetbrains-mono/400Regular/JetBrainsMono_400Regular; do
+  cp "$here/../node_modules/@expo-google-fonts/$face.ttf" "$out/fonts/"
+done
+sed "s|@FONTS@|$out/fonts|" "$here/blood-host/main.blood" > "$stage/app/readthrough/main.blood"
 printf 'Workspace { members: ["pkg/**", "app/*"] }\n' > "$stage/workspace.blood"
 cat > "$out/cc" <<'CC'
 #!/bin/sh
