@@ -42,19 +42,35 @@ function hex(value: unknown): string | undefined {
   return `#${rgb.slice(1, 4).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
 }
 
+function percent(value: unknown): number | undefined {
+  const found = /^([\d.]+)%$/.exec(String(value));
+  return found ? Number(found[1]) / 100 : undefined;
+}
+
 function layout(style: Props): Props {
   const out: Props = {};
   for (const [source, target] of Object.entries(NUMERIC)) {
     const value = style[source];
     if (typeof value === "number") out[target] = value;
     if (value === "100%") out[`${target}_full`] = true;
+    else if (target === "w" && percent(value) !== undefined) out.w_pct = percent(value);
   }
   // One border side, such as a list separator.
   if (typeof style.borderTopWidth === "number") out.border_top = style.borderTopWidth;
-  if (style.flex === 1) out.grow = 1;
+  if (typeof style.borderLeftWidth === "number") out.border_left = style.borderLeftWidth;
+  if (style.marginLeft === "auto") out.ml_auto = true;
+  if (typeof style.flex === "number" && style.flex > 0) out.grow = style.flex;
+  // React Native shadows, for Blood.
+  if (typeof style.shadowOpacity === "number") {
+    Object.assign(out, {
+      shadow_alpha: style.shadowOpacity,
+      shadow_blur: Number(style.shadowRadius ?? 0),
+      shadow_dy: Number((style.shadowOffset as { height?: number } | undefined)?.height ?? 0),
+    });
+  }
   const fill = hex(style.backgroundColor);
   if (fill) out.fill = fill;
-  const border = hex(style.borderColor ?? style.borderTopColor);
+  const border = hex(style.borderColor ?? style.borderTopColor ?? style.borderLeftColor);
   if (border) out.border_color = border;
   const color = hex(style.color);
   if (color) out.color = color;
@@ -82,11 +98,12 @@ function pin(style: Props, out: Props): void {
     if (typeof value === "number") edges[side] = value;
   }
   const { top, left = 0, right, bottom } = edges;
+  const across = percent(style.left);
   if (top === 0 && bottom === 0 && edges.left === 0 && right === 0) {
     Object.assign(out, { grow: 1, w_full: true });
     return;
   }
-  out.pin = edges;
+  out.pin = across === undefined ? edges : { ...edges, left_pct: across };
   // The diff's narrow edge bar is left to flow in Rune.
   if (right === undefined) return;
   const y = top ?? WINDOW.height - (bottom ?? 0) - 48;
@@ -109,7 +126,10 @@ function spans(instance: Instance, inherited: Omit<Span, "text">): Span[] {
 export function encoder(presses: Map<number, () => void>) {
   function encode(instance: Instance): Node | null {
     const { type, props } = instance;
-    const style = flatten(props.style);
+    // A `Pressable` may compute its style from its state.
+    const style = flatten(typeof props.style === "function"
+      ? props.style({ pressed: false })
+      : props.style);
     // Tabs that are mounted but not shown.
     if (props["aria-hidden"] === true || style.display === "none") return null;
     const mapped = layout(style);
@@ -124,6 +144,10 @@ export function encoder(presses: Map<number, () => void>) {
       presses.delete(instance.id);
     }
     const base = { id: instance.id, key: null, props: mapped };
+    if (type === "Icon") {
+      Object.assign(mapped, { text: props.glyph, icon: props.icon });
+      return { ...base, kind: "text" };
+    }
     if (type === "Text" || type === "TextInput") {
       const runs = spans(instance, {});
       let text = runs.map((run) => run.text).join("");
