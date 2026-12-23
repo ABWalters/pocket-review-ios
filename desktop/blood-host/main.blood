@@ -1,0 +1,99 @@
+/// The Blood window: trees arrive on stdin, presses leave on stdout (`desktop/blood-launch.mjs`).
+namespace readthrough
+
+pub struct State {
+    tree: Option<Node> = .None
+    pending: std.bytes.Bytes
+    pan: u64 = 0u64
+}
+
+/// Whether a read of stdin would return at once. The window can wake again for data already read,
+/// and a blocking read there would freeze it.
+fn readable() -> bool needs { std.os.Libc } {
+    let fds = std.os.poll_batch(0i32, std.os.POLLIN)
+    try { std.os.Libc.poll(mut fds, std.ffi.CNfds.from_u64(1u64), 0i32)? > 0i32 } catch { std.os.Errno { .. } => false }
+}
+
+/// Takes what stdin holds and keeps the last whole tree. False once the helper is gone.
+fn receive(mut s: State) -> bool needs { std.sys.Stdio, std.os.Libc } {
+    if !readable() { return true }
+    let n = try { std.sys.Stdio.read_in(mut s.pending)? } catch { std.sys.IoError { .. } => 0u64 }
+    if n == 0u64 { return false }
+    let bytes = s.pending.view_of()
+    let end = bytes.len()
+    while end > 0u64 && bytes[end - 1u64] != '\n' { end -= 1u64 }
+    if end == 0u64 { return true }
+    let start = end - 1u64
+    while start > 0u64 && bytes[start - 1u64] != '\n' { start -= 1u64 }
+    let line = bytes[start..(end - 1u64)]
+    try {
+        let command: Command = std.json.decode_bytes(line)?
+        s.tree = .Some(move command.tree)
+    } catch {
+        std.json.Bad { .. } => std.sys.Stdio.eprintln("readthrough: bad tree from helper")
+    }
+    let rest = std.bytes.Bytes.new()
+    rest.push_bytes(bytes[end..bytes.len()])
+    s.pending = move rest
+    true
+}
+
+fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Stdio, std.os.Libc } {
+    match move msg {
+        .Press { id } => {
+            let out = std.bytes.Bytes.new()
+            out.push_str("{\"type\":\"press\",\"id\":")
+            out.push_u64(id)
+            out.push_str("}\n")
+            try { std.sys.Stdio.write_out(out.view_of())? } catch { std.sys.IoError { .. } => cmds.quit() }
+        }
+        // Sideways scrolling: one offset in characters, shared by every unwrapped diff.
+        .Pan { by } => s.pan = std.num.max(0i64, s.pan.to_i64() + by).to_u64()
+        .Input => if !receive(mut s) { cmds.quit() }
+        .Quit => cmds.quit()
+    }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let width = v.width()
+    v.key(ui.KeyIn.Left, ui.Mods {}, Msg.Pan { by: -8i64 })
+    v.key(ui.KeyIn.Right, ui.Mods {}, Msg.Pan { by: 8i64 })
+    v.key(ui.KeyIn.Char { ch: 'q' }, ui.Mods { cmd: true }, Msg.Quit)
+    let white = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xffffffu32, 1.0)) })
+    v.col("root", ui.Box { h: ui.Sizing.Fill, style: white }) { mut v =>
+        if s.tree is .Some(tree) {
+            draw_node(mut v, tree, Ctx { width, in_row: false, pan: s.pan })
+        }
+    }
+    // Shift and the wheel pan sideways: `ui` on Linux delivers no horizontal scroll.
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } if e.mods.shift => .Send(Msg.Pan { by: if dy > 0.0 { 4i64 } else { -4i64 } })
+            _ => .Pass
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        provide { ui.WindowHost, std.os.Libc } {
+            let r = ui.app.Runner.open<ui.app.Main, Msg>()
+            defer r.close()
+            let state = State { pending: std.bytes.Bytes.new() }
+            loop {
+                let more = r.next(
+                    mut state,
+                    { s, mut sh =>
+                        sh.window(ui.app.MAIN, "Readthrough", 960.0, 760.0)
+                        sh.on_close(Msg.Quit)
+                        sh.fd(0i32, Msg.Input)
+                    },
+                    { _, app, mut v => draw(app, mut v) },
+                    update,
+                )
+                if !more { break }
+            }
+            0u8
+        }
+    }
+}

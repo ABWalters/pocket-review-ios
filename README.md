@@ -83,12 +83,19 @@ npx playwright install chromium
 npm run test:e2e     # browser tests against dist/, screenshots in test-results/
 ```
 
-### Native inbox proof of concept
+### Native proof of concept
 
-This source-only proof of concept runs the existing inbox in a Rune native
-window. It uses the app's offline demo data, starts with 20 sample pull requests,
-and loads 24 after **Load more**. It does not provide sign-in, live GitHub
-access, repository filtering, or pull-request detail screens.
+This source-only proof of concept runs the existing React screens in a native Linux window, using
+the app's offline demo data: the inbox, a pull request, its diff, and back to the inbox. The React
+side ([`desktop/`](desktop)) sends a tree of rows, columns and text as JSON lines, and either of
+two hosts draws it. It does not provide sign-in, live GitHub access, settings or commenting.
+
+| Host | Draws | Window system |
+| --- | --- | --- |
+| Rune (`desktop/rune-host`) | Layout and plain text | X11 |
+| Blood (`desktop/blood-host`) | Also syntax colour, word highlights and line wrapping | Wayland or X11 |
+
+#### Rune
 
 Build on Linux x86-64 with Node 22.13 or newer, Rust and Cargo, and the system
 libraries needed for Rune's X11 window. The build downloads the pinned Rune
@@ -111,6 +118,29 @@ On a Linux machine with a graphical session, launch
 virtual X11 session for a native-window smoke test, but it does not prove
 compatibility with a physical desktop or its graphics drivers. Physical-device
 launch and window-close cleanup have not been verified.
+
+#### Blood
+
+Needs [Blood](https://github.com/anomalyco/blood) v0.0.19, Clang 19+, the libraries listed in its
+`pkg/ui/README.md`, and an unpacked wgpu-native v29 release.
+
+```sh
+npm ci
+out=~/.cache/readthrough-blood   # a new directory
+WGPU_NATIVE=/path/to/wgpu-native READTHROUGH_HOST=blood READTHROUGH_OUT="$out" npm run desktop:build
+node desktop/blood-launch.mjs "$out"
+desktop/build-blood.sh "$out" test   # headless behaviour tests; needs WGPU_NATIVE
+```
+
+Gaps in Blood's `ui` on Linux, as of v0.0.19:
+
+| Gap | Effect here |
+| --- | --- |
+| No horizontal scrolling, and the Wayland and X11 backends drop sideways wheel and trackpad events. | Lines wrap by default. With `READTHROUGH_WRAP=0`, the arrow keys or Shift and the wheel pan by columns. A trackpad swipe does nothing. |
+| No rich text. | The host lays coloured code out as monospace columns. |
+| No screen reader support on Linux. | The window is not accessible. |
+| No input method under Wayland. | Text entry, such as comments, would not support CJK or compose input. |
+| No font fallback for symbols. | Icons are short words or basic arrows. |
 
 ### On an iPhone with Expo Go
 

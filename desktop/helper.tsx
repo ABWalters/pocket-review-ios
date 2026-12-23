@@ -3,17 +3,9 @@ import Reconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants";
 import { createInterface } from "node:readline";
 import { DesktopApp } from "./entry.tsx";
+import { encoder, isTextLeaf, type Child, type Instance, type Props, type TextLeaf } from "./encode.ts";
 
-type Props = Record<string, unknown>;
-type TextLeaf = { text: string };
-type Instance = {
-  id: number;
-  type: string;
-  props: Props;
-  children: Array<Instance | TextLeaf>;
-};
 type Container = { children: Instance[] };
-type Child = Instance | TextLeaf;
 type HostConfig = Reconciler.HostConfig<
   string,
   Props,
@@ -78,10 +70,9 @@ type SupportedHostConfig = Pick<
   | "detachDeletedInstance"
 >;
 
-const isTextLeaf = (child: Child): child is TextLeaf => "text" in child;
-
 let nextId = 1;
 const presses = new Map<number, () => void>();
+const encode = encoder(presses);
 let updatePriority = DefaultEventPriority;
 const send = (payload: unknown) => {
   if (!process.stdout.destroyed) process.stdout.write(`${JSON.stringify(payload)}\n`);
@@ -96,12 +87,13 @@ const host = {
   supportsPersistence: false,
   supportsHydration: false,
   createInstance(type: string, props: Props): Instance {
-    return {
-      id: nextId++,
-      type,
-      props,
-      children: [],
-    };
+    const instance = { id: nextId++, type, props, children: [] };
+    // Refs: there is no layout to measure here, so every file card counts as near the screen
+    // (drawn at once), none as scrolled past, and scrolling from React does nothing.
+    return Object.assign(instance, {
+      measureInWindow: (done: (x: number, y: number) => void) => done(0, 1000),
+      scrollTo: () => undefined,
+    });
   },
   createTextInstance(text: string): TextLeaf {
     return { text };
@@ -171,88 +163,6 @@ const host = {
   scheduleMicrotask: queueMicrotask,
   detachDeletedInstance() {},
 } satisfies SupportedHostConfig;
-
-function flattenStyle(style: unknown): Props {
-  if (!style || typeof style !== "object") return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
-  return style as Props;
-}
-
-function encode(instance: Instance): unknown {
-  const { type, props } = instance;
-  const style = flattenStyle(props.style);
-  const kind = type === "Text" ? "text" :
-    type === "ScrollView" || style.flexDirection !== "row" ? "col" : "row";
-  const mapped: Props = {};
-  const numeric: Record<string, string> = {
-    width: "w", height: "h", minWidth: "min_w", maxWidth: "max_w",
-    minHeight: "min_h", maxHeight: "max_h", flexGrow: "grow", flexShrink: "shrink",
-    padding: "pad", paddingHorizontal: "px", paddingVertical: "py", paddingTop: "pt",
-    paddingRight: "pr", paddingBottom: "pb", paddingLeft: "pl", marginTop: "mt",
-    marginRight: "mr", marginBottom: "mb", marginLeft: "ml", gap: "gap",
-    borderRadius: "radius", borderWidth: "border_width", fontSize: "font_size",
-    lineHeight: "line_height", letterSpacing: "tracking",
-  };
-  for (const [source, target] of Object.entries(numeric)) {
-    const value = style[source];
-    if (typeof value === "number") mapped[target] = value;
-    if (value === "100%") mapped[`${target}_full`] = true;
-  }
-  if (style.flex === 1) mapped.grow = 1;
-  if (typeof style.backgroundColor === "string") mapped.fill = style.backgroundColor;
-  if (typeof style.borderColor === "string") mapped.border_color = style.borderColor;
-  if (typeof style.color === "string") mapped.color = style.color;
-  if (style.fontFamily) mapped.mono = String(style.fontFamily).toLowerCase().includes("mono");
-  if (typeof style.fontWeight === "string" || typeof style.fontWeight === "number") {
-    mapped.font_weight = Number(style.fontWeight) || 400;
-  }
-  if (style.alignItems) {
-    const align = String(style.alignItems);
-    mapped.align_items = align === "flex-start" ? "start" : align === "flex-end" ? "end" : align;
-  }
-  if (style.justifyContent) {
-    const value = String(style.justifyContent);
-    mapped.justify = value === "space-between" ? "between" : value === "flex-start" ? "start" :
-      value === "flex-end" ? "end" : value;
-  }
-  if (type === "ScrollView") mapped.scroll = "vertical";
-  const label = props.accessibilityLabel ?? props["aria-label"];
-  if (typeof label === "string") mapped.label = label;
-  if (props.accessibilityRole) {
-    mapped.role = String(props.accessibilityRole).replace("-", "_");
-  }
-  const text = instance.children.map((child) =>
-    isTextLeaf(child) ? child.text : child.type === "Text" ? textContent(child) : "",
-  ).join("");
-  if (type === "Text") {
-    mapped.text = text;
-    if (props.numberOfLines === 1) mapped.truncate = true;
-    if (props.numberOfLines) mapped.max_lines = props.numberOfLines;
-  }
-  if (typeof props.onPress === "function") {
-    mapped.on_press = true;
-    presses.set(instance.id, props.onPress as () => void);
-  } else {
-    presses.delete(instance.id);
-  }
-  return {
-    id: instance.id,
-    kind,
-    key: null,
-    props: mapped,
-    ...(type === "Text" ? {} : {
-      children: instance.children
-        .filter((child): child is Instance => !isTextLeaf(child))
-        .map(encode),
-    }),
-  };
-}
-
-function textContent(instance: Instance): string {
-  return instance.children.map((child) =>
-    isTextLeaf(child) ? child.text : child.type === "Text" ? textContent(child) : "",
-  ).join("");
-}
 
 // The full DefinitelyTyped config includes unsupported browser/experimental hooks.
 const reconciler = Reconciler(host as unknown as HostConfig);

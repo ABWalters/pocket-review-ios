@@ -21,7 +21,12 @@ const replacements = new Map([
   ["lucide-react-native", join(desktop, "icons-shim.tsx")],
   [join(project, "src/storage/kv"), join(desktop, "storage-shim.ts")],
   [join(project, "src/storage/secrets"), join(desktop, "secrets-shim.ts")],
-  [join(project, "src/state/router"), join(desktop, "inbox-router-shim.ts")],
+  [join(project, "src/state/router"), join(desktop, "router-shim.ts")],
+  ["react-native-svg", join(desktop, "svg-shim.tsx")],
+  ...["react-native-reanimated", "react-native-gesture-handler", "react-native-worklets"]
+    .map((name) => [name, join(desktop, "gesture-shim.tsx")]),
+  ...["expo-audio", "expo-clipboard", "expo-file-system", "expo-video", "react-native-webview"]
+    .map((name) => [name, join(desktop, "expo-shim.cjs")]),
 ]);
 const bundle = await build({
   entryPoints: [join(desktop, "helper.tsx")],
@@ -44,6 +49,12 @@ const bundle = await build({
   }],
 });
 await writeFile(join(output, "module-graph.json"), JSON.stringify(bundle.metafile, null, 2));
+
+// The Blood window is the other host for the same helper.
+if (process.env.READTHROUGH_HOST === "blood") {
+  execFileSync(join(desktop, "build-blood.sh"), [output], { stdio: "inherit" });
+  process.exit(0);
+}
 
 const host = join(desktop, "rune-host");
 execFileSync(
