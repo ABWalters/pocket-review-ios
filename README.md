@@ -11,6 +11,9 @@ request; a Files sheet with list and tree, filters and fold commands; one collap
 in the reading tools (hold it for Collapse viewed); Viewed marks and Markdown preview; a Markdown
 reader and a sandboxed HTML viewer for artifacts; and voice comments.
 
+From 900 px wide, the inbox has a preview beside it, and a pull request keeps its files and comments
+next to the page: in one switching panel, or on both sides from 1200 px.
+
 Added lines have a solid edge bar and `+`, removed lines a striped bar and `−`, and the changed words
 are highlighted. In Markdown and other prose, an old and a new paragraph that are alike share one
 row with tracked changes; the lower, red line number selects the removed lines. **View settings**
@@ -58,7 +61,6 @@ Open **Settings** in the app and paste:
 | No swipe between a pull request's tabs, and no swipe-back out of an artifact. | Not built. |
 | Dictated text is not shaded; Undo removes it. | React Native text inputs cannot shade a range. |
 | Syntax colour is per line. | A small tokenizer, so multi-line comments and strings are not tracked. |
-| No tablet side panel. | The layout is a single column up to 680 px. |
 
 ## Code
 
