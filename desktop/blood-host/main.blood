@@ -1,4 +1,4 @@
-/// The Blood window: trees arrive on stdin, presses leave on stdout (`desktop/blood-launch.mjs`).
+/// The Blood window: trees arrive on stdin, presses leave on stdout (`desktop/blood-launch.sh`).
 namespace readthrough
 
 pub struct State {

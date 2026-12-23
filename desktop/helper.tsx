@@ -1,8 +1,10 @@
+// First, before React loads.
+import "./quickjs/prelude.ts";
 import React from "react";
 import Reconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants";
-import { createInterface } from "node:readline";
 import { DesktopApp } from "./entry.tsx";
+import { receive, send as write } from "./quickjs/stdio.ts";
 import { encoder, isTextLeaf, type Child, type Instance, type Props, type TextLeaf } from "./encode.ts";
 
 type Container = { children: Instance[] };
@@ -74,9 +76,7 @@ let nextId = 1;
 const presses = new Map<number, () => void>();
 const encode = encoder(presses);
 let updatePriority = DefaultEventPriority;
-const send = (payload: unknown) => {
-  if (!process.stdout.destroyed) process.stdout.write(`${JSON.stringify(payload)}\n`);
-};
+const send = (payload: unknown) => write(JSON.stringify(payload));
 const host = {
   rendererVersion: "19.3.0",
   rendererPackageName: "readthrough-rune",
@@ -182,16 +182,12 @@ const root = reconciler.createContainer(
 );
 reconciler.updateContainer(<DesktopApp />, root, null, () => undefined);
 
-async function receive() {
-  for await (const line of createInterface({ input: process.stdin })) {
-    let event: { type?: string; id?: number };
-    try {
-      event = JSON.parse(line) as typeof event;
-    } catch {
-      continue;
-    }
-    if (event.type === "press" && typeof event.id === "number") presses.get(event.id)?.();
+receive((line) => {
+  let event: { type?: string; id?: number };
+  try {
+    event = JSON.parse(line) as typeof event;
+  } catch {
+    return;
   }
-}
-
-void receive();
+  if (event.type === "press" && typeof event.id === "number") presses.get(event.id)?.();
+});

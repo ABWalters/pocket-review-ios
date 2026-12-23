@@ -3,6 +3,7 @@ import { cp, mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { fetchQuickJs } from "./quickjs/fetch.mjs";
 
 const desktop = dirname(fileURLToPath(import.meta.url));
 const project = resolve(desktop, "..");
@@ -30,11 +31,15 @@ const replacements = new Map([
 ]);
 const bundle = await build({
   entryPoints: [join(desktop, "helper.tsx")],
-  outfile: join(output, "helper.cjs"),
+  outfile: join(output, "helper.mjs"),
   bundle: true,
-  platform: "node",
-  format: "cjs",
-  target: "node20",
+  // QuickJS is neither Node nor a browser: take each package's plain entry point.
+  platform: "neutral",
+  mainFields: ["module", "main"],
+  format: "esm",
+  target: "es2023",
+  external: ["qjs:std", "qjs:os"],
+  define: { "process.env.NODE_ENV": '"production"' },
   jsx: "automatic",
   metafile: true,
   plugins: [{
@@ -49,6 +54,8 @@ const bundle = await build({
   }],
 });
 await writeFile(join(output, "module-graph.json"), JSON.stringify(bundle.metafile, null, 2));
+
+await fetchQuickJs(join(output, "qjs"));
 
 // The Blood window is the other host for the same helper.
 if (process.env.READTHROUGH_HOST === "blood") {
@@ -67,4 +74,3 @@ execFileSync(
 );
 const binary = join(output, "cargo-target/release/readthrough-rune-host");
 await cp(binary, join(output, "readthrough-rune-host"));
-await cp(process.execPath, join(output, "node"));

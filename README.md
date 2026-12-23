@@ -99,9 +99,10 @@ two hosts draws it. It does not provide sign-in, live GitHub access, settings or
 
 Build on Linux x86-64 with Node 22.13 or newer, Rust and Cargo, and the system
 libraries needed for Rune's X11 window. The build downloads the pinned Rune
-source and npm dependencies. It creates a private Node runtime and host binary
-in a new output directory; these generated files are not part of this source
-candidate.
+source, npm dependencies and a checksum-pinned [QuickJS-ng](https://github.com/quickjs-ng/quickjs)
+interpreter, which runs the React side. It puts the interpreter and host binary
+in a new output directory; Node is only needed to build. These generated files are not part of this
+source candidate.
 
 ```sh
 npm ci
@@ -112,7 +113,8 @@ python3 desktop/verify-bridge.py "$output"
 ```
 
 The bridge check launches the packaged helper away from the checkout, verifies
-20 inbox rows, sends the native **Load more** press event, and verifies 24 rows.
+20 inbox rows, sends the native **Load more** press event, verifies 24 rows, then opens a pull
+request and its diff and returns to the unchanged inbox.
 On a Linux machine with a graphical session, launch
 `"$output/readthrough-rune-host"` to open the Rune window. Xvfb can provide a
 virtual X11 session for a native-window smoke test, but it does not prove
@@ -128,7 +130,7 @@ Needs [Blood](https://github.com/anomalyco/blood) v0.0.19, Clang 19+, the librar
 npm ci
 out=~/.cache/readthrough-blood   # a new directory
 WGPU_NATIVE=/path/to/wgpu-native READTHROUGH_HOST=blood READTHROUGH_OUT="$out" npm run desktop:build
-node desktop/blood-launch.mjs "$out"
+desktop/blood-launch.sh "$out"
 desktop/build-blood.sh "$out" test   # headless behaviour tests; needs WGPU_NATIVE
 ```
 

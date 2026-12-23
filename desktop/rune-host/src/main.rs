@@ -21,8 +21,8 @@ impl Drop for Helper {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let exe = std::env::current_exe()?;
     let root = exe.parent().ok_or("host has no parent directory")?;
-    let helper = Command::new(root.join("node"))
-        .arg(root.join("helper.cjs"))
+    let helper = Command::new(root.join("qjs"))
+        .arg(root.join("helper.mjs"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
