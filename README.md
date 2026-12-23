@@ -122,7 +122,7 @@ Owner setup, once:
    robot the **Release Manager** role instead ([protected resources](https://docs.expo.dev/eas/protected-resources.md)).
 3. Create an access token for the robot user and copy it. Treat it like a password: it can publish
    to this account's projects.
-4. Save it as the secret: `gh secret set EXPO_TOKEN -R ABWalters/pocket-review-ios`, then paste the
+4. Save it as the secret: `gh secret set EXPO_TOKEN -R ABWalters/readthrough`, then paste the
    token.
 
 The Expo GitHub connection (EAS Workflows) is no longer used by this repository.
