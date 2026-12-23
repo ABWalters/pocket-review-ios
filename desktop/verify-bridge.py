@@ -60,9 +60,13 @@ def main():
     selector = selectors.DefaultSelector()
     selector.register(process.stdout, selectors.EVENT_READ)
     try:
-        tree, nodes, texts = snapshot(read_line(process, selector))
-        if not any("24 to read." == text for text in texts):
-            tree, nodes, texts = snapshot(read_line(process, selector))
+        # Drive the phone layout: from 900 wide, a press on a row only previews it.
+        process.stdin.write(json.dumps({"type": "resize", "width": 800, "height": 760}) + "\n")
+        process.stdin.flush()
+        line = read_line(process, selector)
+        while selector.select(1):
+            line = process.stdout.readline()
+        tree, nodes, texts = snapshot(line)
         rows = sum(
             node.get("kind") == "text"
             and node.get("props", {}).get("text", "")[:2].isdigit()
