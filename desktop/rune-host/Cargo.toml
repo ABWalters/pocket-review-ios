@@ -1,0 +1,9 @@
+[package]
+name = "readthrough-rune-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune.git", rev = "080b6271e3f0d3e15b2d7c0a718265217a6a8084", default-features = false, features = ["x11"] }
+rune-embed = { git = "https://github.com/anomalyco/rune.git", rev = "080b6271e3f0d3e15b2d7c0a718265217a6a8084" }
