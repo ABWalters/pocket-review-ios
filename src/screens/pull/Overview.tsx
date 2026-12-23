@@ -1,7 +1,7 @@
 // The pull request's front page: what it is, how it stands, how much to read, what was written.
 import { Pressable, Text, View } from "react-native";
 import { Bot, Check, Circle, Minus, X } from "lucide-react-native";
-import { checkChip, checkTally, durationLabel, folderRows, readingMinutes, reviewChip } from "../../domain/overview.ts";
+import { checkChip, checkTally, continueLabel, durationLabel, folderRows, readingMinutes, reviewChip } from "../../domain/overview.ts";
 import type { CheckRun } from "../../domain/pull-request.ts";
 import { timeAgo } from "../../domain/time.ts";
 import { Button, Eyebrow, openUrl, type } from "../../ui/common.tsx";
@@ -34,7 +34,18 @@ function Section({ title, right, children }: { title: string; right?: string; ch
 
 const MARK: Record<CheckRun["state"], typeof Check> = { pass: Check, fail: X, running: Circle, neutral: Minus };
 
-export function Overview({ review, onFolder }: { review: Review; onFolder: (folder: string) => void }) {
+export function Overview({
+  review,
+  onFolder,
+  onRead,
+  columns,
+}: {
+  review: Review;
+  onFolder: (folder: string) => void;
+  // Wide screens have a button in the page, and read the description before the file count.
+  onRead?: () => void;
+  columns?: 1 | 2;
+}) {
   const { pull, files, viewedCount } = review;
   const tally = checkTally(pull.checks);
   const checks = pull.checksUnavailable ? { label: "Checks not visible", strong: false } : checkChip(tally);
@@ -42,8 +53,7 @@ export function Overview({ review, onFolder }: { review: Review; onFolder: (fold
   const add = files.reduce((sum, file) => sum + file.additions, 0);
   const del = files.reduce((sum, file) => sum + file.deletions, 0);
   const bot = pull.author.endsWith("[bot]");
-  return (
-    <View style={{ gap: 20 }}>
+  const head = (
       <View style={{ gap: 10 }}>
         <Eyebrow>
           {pull.repo} · #{pull.number}
@@ -66,7 +76,8 @@ export function Overview({ review, onFolder }: { review: Review; onFolder: (fold
           <Chip label={reviewChip(pull.reviewState)} />
         </View>
       </View>
-
+  );
+  const size = (
       <View style={[card, { padding: 14, gap: 10 }]}>
         <View style={{ flexDirection: "row", gap: 10, alignItems: "baseline" }}>
           <Text style={type.subhead}>{plural(files.length, "file")}</Text>
@@ -89,11 +100,14 @@ export function Overview({ review, onFolder }: { review: Review; onFolder: (fold
           </Pressable>
         ))}
       </View>
-
+  );
+  const description = (
       <Section title="Description">
         {pull.body?.trim() ? <Markdown text={pull.body} /> : <Text style={[type.body, { color: c.muted }]}>No description.</Text>}
       </Section>
-
+  );
+  const rest = (
+    <>
       <Section title="Checks" right={pull.checksUnavailable ? undefined : tally.total === 0 ? "None ran" : `${tally.passing} of ${tally.total} passed`}>
         {pull.checksUnavailable ? (
           <Text style={[type.body, { color: c.muted }]}>
@@ -132,6 +146,31 @@ export function Overview({ review, onFolder }: { review: Review; onFolder: (fold
         </Section>
       )}
       <Button label="Open on GitHub ↗" onPress={() => openUrl(pull.url)} />
+    </>
+  );
+  const read = onRead && (
+    <Button
+      label={`${continueLabel(viewedCount)}${viewedCount ? ` ${viewedCount}/${files.length}` : ""}`}
+      kind="primary"
+      onPress={onRead}
+      style={{ alignSelf: "flex-start", paddingHorizontal: 22, borderRadius: 24, minHeight: 48 }}
+    />
+  );
+  if (columns === 2) {
+    return (
+      <View style={{ flexDirection: "row", gap: 40 }}>
+        <View style={{ flex: 3, minWidth: 0, gap: 20 }}>{head}{read}{description}</View>
+        <View style={{ flex: 2, minWidth: 0, gap: 20 }}>{size}{rest}</View>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 20 }}>
+      {head}
+      {read}
+      {columns ? description : size}
+      {columns ? size : description}
+      {rest}
     </View>
   );
 }

@@ -26,8 +26,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Versions match the Expo SDK, so Expo Go has the native code the app needs.
-      - run: npx expo install --check
+      # Warns, not fails: Expo releases patches at any time, and upgrading them changes the native
+      # fingerprint, which needs a new TestFlight build. Upgrade deliberately, with that build.
+      - run: npx expo install --check || echo "::warning title=Expo packages behind::Upgrade with the next TestFlight build (npx expo install --fix)."
       - run: npm run typecheck
       - run: npm test
       - run: npm run export:web

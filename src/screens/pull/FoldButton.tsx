@@ -11,7 +11,8 @@ import { shadow } from "../../ui/shadow.ts";
 import { c } from "../../ui/theme.ts";
 import type { Fold } from "./useFold.ts";
 
-export function FoldButton({ fold }: { fold: Fold }) {
+// `top` opens the menu below a button at the top of the screen instead of above the pill.
+export function FoldButton({ fold, top }: { fold: Fold; top?: number }) {
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState(false);
   const { counts, run } = fold;
@@ -59,7 +60,7 @@ export function FoldButton({ fold }: { fold: Fold }) {
               {
                 position: "absolute",
                 right: 12,
-                bottom: insets.bottom + 72,
+                ...(top === undefined ? { bottom: insets.bottom + 72 } : { top }),
                 width: 232,
                 borderRadius: 12,
                 borderWidth: 1,
