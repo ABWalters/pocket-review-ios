@@ -1,89 +1,98 @@
 // The inbox's data. Two lists load: the rows on screen, 20 at a time and filtered on GitHub, and
 // then a light list of everything, for repository counts and search.
-import { useEffect, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useSyncExternalStore } from "react";
 import { hasMore, type PullList } from "../domain/pull-list.ts";
 import { PAGE_SIZE, pageOfPulls } from "../domain/pull-page.ts";
 import type { PullRequest, PullRequestSummary } from "../domain/pull-request.ts";
 import { parseSearch } from "../domain/pull-search.ts";
-import { isRateLimited, RATE_LIMIT_PAUSE_MS, shouldRefresh } from "../domain/refresh.ts";
-import { useAppActive } from "../state/app-active";
-import { useApp, useKeep } from "../state/app.tsx";
-import {
-  loadedValue,
-  pauseReloads,
-  reloadsPausedUntil,
-  useResource,
-  useStoredCount,
-} from "../state/resource.ts";
-import { useScreenFocus } from "../state/screen-focus";
+import { pausedUntil, shouldRefresh } from "../domain/refresh.ts";
+import { useApp } from "../state/app.tsx";
+import { useLoad, useOnReturn } from "../state/query.ts";
 
 export function useInbox(selected: readonly string[], query: string) {
   const app = useApp();
+  const client = useQueryClient();
   const extra = app.extraRepos.join();
-  const listKey = `page:${extra}|${[...selected].sort().join()}`;
-  const keptList = useKeep<PullList>(listKey);
-  const keptAll = useKeep<PullRequestSummary[]>(`all:${extra}`);
+  const listId = `${extra}|${[...selected].sort().join()}`;
+  // GitHub refusing for its rate limit holds back every load the inbox starts on its own.
+  const paused = () => {
+    const failed = [["page", listId], ["all", extra]].map((queryKey) => {
+      const state = client.getQueryState(queryKey);
+      return state && { error: state.error, at: state.errorUpdatedAt };
+    });
+    const more = client
+      .getMutationCache()
+      .findAll({ mutationKey: ["more"] })
+      .map(({ state }) => ({ error: state.error, at: state.submittedAt }));
+    return pausedUntil(...failed, ...more);
+  };
+  const onOpen = () => Date.now() >= (paused() ?? 0);
   // A refresh reads as many rows as are shown, so the list updates in place.
-  const list = useResource<PullList>(
-    app.source,
-    listKey,
+  const list = useLoad<PullList>(
+    "page",
+    listId,
     (held) =>
       app.source.listPulls(app.extraRepos, selected, Math.max(PAGE_SIZE, held?.items.length ?? 0)),
-    keptList,
+    { save: true, onOpen },
   );
-  // The rows come first. Once they have, a new filter does not hold the light list back again,
-  // which would drop a load in progress.
-  const rows = useRef(false);
-  rows.current ||= list.data !== undefined || list.error !== null;
-  const all = useResource<PullRequestSummary[]>(
-    app.source,
-    `all:${extra}`,
+  const all = useLoad<PullRequestSummary[]>(
+    "all",
+    extra,
     () => app.source.listAllPulls(app.extraRepos),
-    keptAll,
-    rows.current,
+    // The rows come first.
+    { save: true, onOpen, enabled: list.data !== undefined || list.error !== null },
   );
-  const loading = list.loading || all.loading;
-  const error = list.error ?? all.error;
+  // "Load more" reads only the next rows and adds them to the list.
+  const append = useMutation({
+    mutationKey: ["more"],
+    mutationFn: (id: string) => app.source.morePulls(client.getQueryData<PullList>(["page", id])!),
+    onSuccess: async (value, id) => {
+      await client.cancelQueries({ queryKey: ["page", id] });
+      client.setQueryData(["page", id], value);
+      app.cache?.write(`page:${id}`, value, Date.now());
+    },
+  });
+  const appending = append.isPending && append.variables === listId;
+  const loading = list.loading || all.loading || appending;
+  const error = loading ? null : ((append.variables === listId ? append.error : null) ?? list.error ?? all.error);
 
-  // One refresh at a time. A return to the screen or the app refreshes only when the list is a
-  // minute old and GitHub is not refusing requests for its rate limit.
-  const pending = useRef(false);
-  useEffect(() => {
-    if (!loading) pending.current = false;
-  }, [loading]);
-  useEffect(() => {
-    if (isRateLimited(error)) pauseReloads(app.source, listKey, Date.now() + RATE_LIMIT_PAUSE_MS);
-  }, [error]);
   const refresh = () => {
-    if (pending.current) return;
-    pending.current = true;
+    if (client.isMutating({ mutationKey: ["more"] })) return;
+    append.reset();
     list.reload();
     all.reload();
   };
-  const refreshIfStale = () => {
-    // The first load belongs to useResource; a focus before any data does not start a second one.
+  // A return to the screen or the app refreshes only a list that is a minute old.
+  useOnReturn(() => {
+    // The first load is the query's own; a focus before any data does not start a second one.
     if (list.data === undefined) return;
     const due = shouldRefresh({
       now: Date.now(),
       loadedAt: list.loadedAt,
       loading,
-      pausedUntil: reloadsPausedUntil(app.source, listKey),
+      pausedUntil: paused(),
     });
     if (due) refresh();
-  };
-  useScreenFocus(refreshIfStale);
-  useAppActive(refreshIfStale);
+  });
 
   // Searches every pull request. Descriptions count only once one was opened, so render again when
   // any description arrives.
-  useStoredCount();
+  useSyncExternalStore(
+    (changed) => client.getQueryCache().subscribe(changed),
+    () =>
+      client
+        .getQueryCache()
+        .findAll({ queryKey: ["pull"] })
+        .reduce((sum, held) => sum + held.state.dataUpdatedAt, 0),
+  );
   const search = {
     search: query,
-    descriptionOf: (id: string) => loadedValue<PullRequest>(app.source, `pull:${id}`)?.body,
+    descriptionOf: (id: string) => client.getQueryData<PullRequest>(["pull", id])?.body,
   };
   const searching = parseSearch(query).length > 0;
   // Search results are shown 20 at a time too; a new search or filter starts again.
-  const scope = `${listKey}|${query}`;
+  const scope = `${listId}|${query}`;
   const [shown, setShown] = useState({ scope, pages: 1 });
   const pages = shown.scope === scope ? shown.pages : 1;
 
@@ -123,9 +132,9 @@ export function useInbox(selected: readonly string[], query: string) {
     hasMore: more,
     loadMore: () => {
       if (local) return setShown({ scope, pages: pages + 1 });
-      if (pending.current) return;
-      pending.current = true;
-      list.reload((held) => app.source.morePulls(held!));
+      // Not while the list is loading: it would be added to rows about to be replaced.
+      const busy = client.isFetching({ queryKey: ["page", listId] }) + client.isMutating({ mutationKey: ["more"] });
+      if (!busy) append.mutate(listId);
     },
     refresh,
   };

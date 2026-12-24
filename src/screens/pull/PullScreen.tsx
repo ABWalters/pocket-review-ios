@@ -7,9 +7,10 @@ import { NO_FILTERS } from "../../domain/files-panel.ts";
 import type { PullRequest } from "../../domain/pull-request.ts";
 import { pullHref, type PullView } from "../../domain/route.ts";
 import { describeError } from "../../github/source.ts";
-import { useApp, useKeep } from "../../state/app.tsx";
+import { useApp } from "../../state/app.tsx";
 import { takeFolder } from "../../state/intent.ts";
-import { useResource, type Resource } from "../../state/resource.ts";
+import { useLoad, type Loaded as Load } from "../../state/query.ts";
+import { scoped } from "../../state/scoped.tsx";
 import { navigate } from "../../state/router";
 import { Button, IconButton, Notice, Skeleton } from "../../ui/common.tsx";
 import { useLayout } from "../../ui/layout.ts";
@@ -44,7 +45,9 @@ interface Props {
   readonly artifact: number | null;
 }
 
-export function PullScreen(props: Props) {
+export const PullScreen = scoped(Pull);
+
+function Pull(props: Props) {
   const insets = useSafeAreaInsets();
   const pull = usePull(props.id);
   if (pull.data) return <Loaded key={pull.data.id} {...props} pull={pull.data} state={pull} />;
@@ -62,24 +65,21 @@ export function PullScreen(props: Props) {
   );
 }
 
-function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRequest; state: Resource<PullRequest> }) {
+function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRequest; state: Load<PullRequest> }) {
   const { reload } = state;
   const app = useApp();
   const insets = useSafeAreaInsets();
   const review = useReview(pull);
-  const artifactsKey = `artifacts:${pull.id}:${pull.headSha}:${app.trusted.join()}`;
-  const artifacts = useResource(
-    app.source,
-    artifactsKey,
+  // Artifacts change without a new commit, so they are read again whenever the pull request is
+  // newer than they are.
+  const artifacts = useLoad(
+    "artifacts",
+    `${pull.id}:${pull.headSha}:${app.trusted.join()}`,
     () => app.source.listArtifacts(review.ref, pull.headSha, app.trusted),
-    useKeep(artifactsKey),
+    { save: true, fixed: true },
   );
-  // Artifacts change without a new commit, so they are read again with the pull request.
-  const readAt = useRef(state.loadedAt);
   useEffect(() => {
-    if (readAt.current === state.loadedAt) return;
-    readAt.current = state.loadedAt;
-    artifacts.reload();
+    if ((artifacts.loadedAt ?? 0) < (state.loadedAt ?? 0)) artifacts.reload();
   }, [state.loadedAt]);
   const [sheet, setSheet] = useState<"files" | "view" | null>(null);
   const [topHidden, setTopHidden] = useState(false);

@@ -1,12 +1,13 @@
 // What every screen shares: where data comes from (GitHub or the demo), the secrets, the saved
 // preferences and the notes. Secrets are held in memory and in the platform's secret store only.
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { demoGitHub } from "../demo/source.ts";
 import { parseViewSettings, type ViewSettings } from "../domain/view-settings.ts";
 import { createLiveGitHub } from "../github/live.ts";
 import type { Verdict } from "../github/search.ts";
 import type { GitHubSource } from "../github/source.ts";
-import type { Keep } from "./resource.ts";
+import { createQueryClient } from "./query.ts";
 import { CACHE_SIZE } from "../storage/budget";
 import { clearCache, openCache, ownerOf, type Cache } from "../storage/cache.ts";
 import { kv } from "../storage/kv";
@@ -27,6 +28,8 @@ interface App extends Lists {
   readonly demo: boolean;
   // What was last read from GitHub with this token. Null in the demo.
   readonly cache: Cache | null;
+  // Changes with the token.
+  readonly session: number;
   readonly openaiKey: string;
   readonly notes: Notes;
   readonly view: ViewSettings;
@@ -47,14 +50,7 @@ const CACHE_LIMITS = {
 };
 
 const Context = createContext<App | null>(null);
-
-// Saves a loaded value on the device. Nothing is saved in the demo.
-export function useKeep<T>(key: string): Keep<T> | undefined {
-  const { cache } = useApp();
-  return cache
-    ? { read: () => cache.read<T>(key), write: (value, at) => cache.write(key, value, at) }
-    : undefined;
-}
+let sessions = 0;
 
 export function useApp(): App {
   const app = useContext(Context);
@@ -111,6 +107,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : demoGitHub,
     [token, cache],
   );
+  // What is held in memory goes with the token it was read with.
+  const queries = useMemo(() => ({ client: createQueryClient(), session: ++sessions }), [source]);
+  useEffect(() => () => queries.client.clear(), [queries]);
   const notes = useMemo(() => createNotes(kv, token ? "" : "demo:"), [token]);
 
   if (secrets === null) return null;
@@ -120,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     source,
     demo: token === "",
     cache,
+    session: queries.session,
     openaiKey: secrets.openai,
     notes,
     view,
@@ -144,5 +144,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setViewState(next);
     },
   };
-  return <Context.Provider value={app}>{children}</Context.Provider>;
+  return (
+    <QueryClientProvider client={queries.client}>
+      <Context.Provider value={app}>{children}</Context.Provider>
+    </QueryClientProvider>
+  );
 }

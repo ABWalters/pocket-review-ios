@@ -6,7 +6,7 @@ import type { ArtifactList, ArtifactSummary } from "../../domain/artifact.ts";
 import { artifactHref } from "../../domain/route.ts";
 import { timeAgo } from "../../domain/time.ts";
 import { describeError } from "../../github/source.ts";
-import type { Resource } from "../../state/resource.ts";
+import type { Loaded } from "../../state/query.ts";
 import { navigate } from "../../state/router";
 import { Button, Eyebrow, Meta, Notice, openUrl, Skeleton, type } from "../../ui/common.tsx";
 import { c, font, monoFeatures } from "../../ui/theme.ts";
@@ -33,7 +33,7 @@ export function CommitText({ line }: { line: CommitLine }) {
   );
 }
 
-export function Artifacts({ pullId, pullUrl, list }: { pullId: string; pullUrl: string; list: Resource<ArtifactList> }) {
+export function Artifacts({ pullId, pullUrl, list }: { pullId: string; pullUrl: string; list: Loaded<ArtifactList> }) {
   if (!list.data) {
     return list.error ? (
       <Notice title="Could not load the artifacts" body={describeError(list.error)} action="Try again" onAction={list.reload} />

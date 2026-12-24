@@ -10,7 +10,7 @@ import { markdownDocument } from "../../domain/markdown.ts";
 import { pullHref } from "../../domain/route.ts";
 import { describeError } from "../../github/source.ts";
 import { useApp } from "../../state/app.tsx";
-import { useResource } from "../../state/resource.ts";
+import { useLoad } from "../../state/query.ts";
 import { navigate } from "../../state/router";
 import { Button, IconButton, Notice, openUrl, Skeleton, type } from "../../ui/common.tsx";
 import { Composer } from "../../ui/Composer.tsx";
@@ -28,8 +28,11 @@ export function ArtifactReader({ review, number, embedded }: { review: Review; n
   const insets = useSafeAreaInsets();
   const { pull } = review;
   const back = () => navigate(pullHref(pull.id, "artifacts"));
-  const doc = useResource(app.source, `artifact:${pull.id}:${number}:${pull.headSha}:${app.trusted.join()}`, () =>
-    app.source.getArtifact(review.ref, number, pull.headSha, app.trusted),
+  const doc = useLoad(
+    "artifact",
+    `${pull.id}:${number}:${pull.headSha}:${app.trusted.join()}`,
+    () => app.source.getArtifact(review.ref, number, pull.headSha, app.trusted),
+    { fixed: true },
   );
   const [picked, setPicked] = useState("");
   const [noting, setNoting] = useState<string | null>(null);
