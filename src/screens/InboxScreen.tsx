@@ -1,6 +1,6 @@
 // The open pull requests, newest first, 20 at a time, with the repository filter.
-import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ListFilter, RefreshCw, Settings, X } from "lucide-react-native";
 import { pageOfPulls, type PullPage } from "../domain/pull-page.ts";
@@ -8,10 +8,13 @@ import type { PullRequest } from "../domain/pull-request.ts";
 import { splitTokens } from "../domain/repo-filter.ts";
 import { listHref, pullHref } from "../domain/route.ts";
 import { parseSearch } from "../domain/pull-search.ts";
+import { isRateLimited, RATE_LIMIT_PAUSE_MS, shouldRefresh } from "../domain/refresh.ts";
 import { timeAgo } from "../domain/time.ts";
 import { describeError } from "../github/source.ts";
+import { useAppActive } from "../state/app-active";
 import { useApp } from "../state/app.tsx";
 import { loadedValue, useResource, useStoredCount } from "../state/resource.ts";
+import { useScreenFocus } from "../state/screen-focus";
 import { navigate } from "../state/router";
 import { Button, Eyebrow, IconButton, Meta, Notice, SearchField, Skeleton, type } from "../ui/common.tsx";
 import { useLayout } from "../ui/layout.ts";
@@ -33,6 +36,34 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
   const pulls = useResource(app.source, `list:${app.extraRepos.join()}`, () =>
     app.source.listOpenPulls(app.extraRepos),
   );
+  // One load at a time. A pull or the header button always loads; a return to the screen or the app
+  // loads only when the list is a minute old and GitHub is not refusing requests for its rate limit.
+  // The list stays on screen while it loads, so the scroll position and the search text remain.
+  const pending = useRef(false);
+  const pausedUntil = useRef<number | undefined>(undefined);
+  const [pulling, setPulling] = useState(false);
+  useEffect(() => {
+    if (pulls.loading) return;
+    pending.current = false;
+    setPulling(false);
+  }, [pulls.loading]);
+  useEffect(() => {
+    pausedUntil.current = isRateLimited(pulls.error) ? Date.now() + RATE_LIMIT_PAUSE_MS : undefined;
+  }, [pulls.error]);
+  const refresh = (spinner: boolean) => {
+    if (pending.current) return;
+    pending.current = true;
+    setPulling(spinner);
+    pulls.reload();
+  };
+  const refreshIfStale = () => {
+    // The first load belongs to useResource; a focus before any data does not start a second one.
+    if (pulls.data === undefined) return;
+    const due = shouldRefresh({ now: Date.now(), loadedAt: pulls.loadedAt, loading: pulls.loading, pausedUntil: pausedUntil.current });
+    if (due) refresh(false);
+  };
+  useScreenFocus(refreshIfStale);
+  useAppActive(refreshIfStale);
   // The address wins; without one, the saved filter applies.
   const selected = repos.length > 0 ? repos : app.repoFilter;
   // Searches every loaded pull request. Descriptions count only once a pull request was opened, so
@@ -66,11 +97,15 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     setChosen(id);
   };
 
+  // A phone pulls down to refresh, so it has no header button. Web and the desk layout keep one.
+  const pullable = Platform.OS !== "web" && !desk;
   const actions = (
     <>
-        <IconButton label="Refresh" onPress={pulls.reload} disabled={pulls.loading}>
-          <RefreshCw size={18} color={c.fg2} />
-        </IconButton>
+        {!pullable && (
+          <IconButton label="Refresh" onPress={() => refresh(false)} disabled={pulls.loading}>
+            <RefreshCw size={18} color={c.fg2} />
+          </IconButton>
+        )}
         <IconButton label="Settings" onPress={() => navigate("#/settings")}>
           <Settings size={20} color={c.fg2} />
         </IconButton>
@@ -80,7 +115,7 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", padding: desk ? 16 : gutter, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 16 }}
-      refreshControl={<RefreshControl refreshing={pulls.loading && !!pulls.data} onRefresh={pulls.reload} />}
+      refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => refresh(true)} />}
     >
       {!desk && (
         <View style={{ flexDirection: "row", alignItems: "center" }}>

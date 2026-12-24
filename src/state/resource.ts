@@ -2,7 +2,13 @@
 // its own cache, so one token never sees another's data.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
-const caches = new WeakMap<object, Map<string, unknown>>();
+interface Entry {
+  readonly value: unknown;
+  // When the value was loaded, in milliseconds since the epoch.
+  readonly at: number;
+}
+
+const caches = new WeakMap<object, Map<string, Entry>>();
 
 // Counts every value stored by any resource, so a screen that reads `loadedValue` can render again
 // when a value it reads arrives.
@@ -27,12 +33,14 @@ export interface Resource<T> {
   readonly data: T | undefined;
   readonly error: unknown;
   readonly loading: boolean;
+  // When `data` was loaded. Undefined while nothing has loaded.
+  readonly loadedAt: number | undefined;
   readonly reload: () => void;
 }
 
 // The value already loaded for a key, if any. Unlike useResource, this never starts a load.
 export function loadedValue<T>(owner: object, key: string): T | undefined {
-  return caches.get(owner)?.get(key) as T | undefined;
+  return caches.get(owner)?.get(key)?.value as T | undefined;
 }
 
 export function useResource<T>(owner: object, key: string, load: () => Promise<T>): Resource<T> {
@@ -51,7 +59,7 @@ export function useResource<T>(owner: object, key: string, load: () => Promise<T
     setState({ key, error: null, loading: true });
     load().then(
       (value) => {
-        cache.set(key, value);
+        cache.set(key, { value, at: Date.now() });
         announceStore();
         if (live) setState({ key, error: null, loading: false });
       },
@@ -65,10 +73,12 @@ export function useResource<T>(owner: object, key: string, load: () => Promise<T
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
   const current = state.key === key;
+  const entry = cache.get(key);
   return {
-    data: cache.get(key) as T | undefined,
+    data: entry?.value as T | undefined,
     error: current ? state.error : null,
     loading: current && state.loading,
+    loadedAt: entry?.at,
     reload,
   };
 }
