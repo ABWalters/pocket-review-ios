@@ -4,7 +4,10 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { demoGitHub } from "../demo/source.ts";
 import { parseViewSettings, type ViewSettings } from "../domain/view-settings.ts";
 import { createLiveGitHub } from "../github/live.ts";
+import type { Verdict } from "../github/search.ts";
 import type { GitHubSource } from "../github/source.ts";
+import { CACHE_SIZE } from "../storage/budget";
+import { clearCache, openCache, ownerOf, type Cache } from "../storage/cache.ts";
 import { kv } from "../storage/kv";
 import { createNotes, type Notes } from "../storage/notes.ts";
 import { readSecret, writeSecret, type SecretName } from "../storage/secrets";
@@ -21,6 +24,8 @@ export interface Lists {
 interface App extends Lists {
   readonly source: GitHubSource;
   readonly demo: boolean;
+  // What was last read from GitHub with this token. Null in the demo.
+  readonly cache: Cache | null;
   readonly openaiKey: string;
   readonly notes: Notes;
   readonly view: ViewSettings;
@@ -31,6 +36,9 @@ interface App extends Lists {
   readonly notesVersion: number;
   readonly notesChanged: () => void;
 }
+
+// Each saved list filter is one entry.
+const CACHE_COUNTS = { "page:": 8, "all:": 2 };
 
 const Context = createContext<App | null>(null);
 
@@ -75,7 +83,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const token = secrets?.token ?? "";
-  const source = useMemo(() => (token ? createLiveGitHub(token) : demoGitHub), [token]);
+  const cache = useMemo(
+    () => (token ? openCache(kv, ownerOf(token), { size: CACHE_SIZE, counts: CACHE_COUNTS }) : null),
+    [token],
+  );
+  const source = useMemo(
+    () =>
+      token
+        ? createLiveGitHub(token, fetch, {
+            read: () => cache?.read<Verdict>("search-api")?.value,
+            write: (verdict) => cache?.write("search-api", verdict, verdict.at),
+          })
+        : demoGitHub,
+    [token, cache],
+  );
   const notes = useMemo(() => createNotes(kv, token ? "" : "demo:"), [token]);
 
   if (secrets === null) return null;
@@ -84,12 +105,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ...lists,
     source,
     demo: token === "",
+    cache,
     openaiKey: secrets.openai,
     notes,
     view,
     notesVersion,
     notesChanged: () => setNotesVersion((n) => n + 1),
     setSecret: async (name, value) => {
+      // Another token, or none, must not see what this one read.
+      if (name === "github-token" && value !== token) clearCache(kv);
       await writeSecret(name, value);
       setSecrets((current) => ({
         token: name === "github-token" ? value : (current?.token ?? ""),

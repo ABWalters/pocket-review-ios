@@ -1,6 +1,7 @@
 // What the app reads from GitHub. The live client and the demo data both implement it, so no
 // screen knows which one it talks to. Nothing here writes to GitHub.
 import type { ArtifactDocument, ArtifactList } from "../domain/artifact.ts";
+import type { PullList } from "../domain/pull-list.ts";
 import type { PullRequest, PullRequestRef, PullRequestSummary } from "../domain/pull-request.ts";
 
 export class GitHubError extends Error {
@@ -13,8 +14,13 @@ export class GitHubError extends Error {
 }
 
 export interface GitHubSource {
-  // Open pull requests you wrote or were asked to review, plus those in the extra repositories.
-  listOpenPulls(extraRepos: readonly string[]): Promise<PullRequestSummary[]>;
+  // The newest open pull requests you wrote or were asked to review, plus those in the extra
+  // repositories: at least `count` of them when there are that many. `repos` filters on GitHub.
+  listPulls(extraRepos: readonly string[], repos: readonly string[], count: number): Promise<PullList>;
+  // The same list with the next ones added.
+  morePulls(list: PullList): Promise<PullList>;
+  // Every one of them, for repository counts and search.
+  listAllPulls(extraRepos: readonly string[]): Promise<PullRequestSummary[]>;
   getPull(ref: PullRequestRef): Promise<PullRequest>;
   getFileText(ref: PullRequestRef, sha: string, path: string): Promise<string>;
   // Newest first. `available` is false when GitHub does not let this token read artifacts.

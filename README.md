@@ -36,7 +36,11 @@ Open **Settings** in the app and paste:
 | --- | --- | --- |
 | Token and key | Keychain, this device only | `localStorage`, **unencrypted** |
 | Comments, Viewed marks, settings | SQLite on the device | `localStorage` |
+| Saved copy of the pull request list | SQLite on the device | `localStorage`, **unencrypted** |
 
+- The saved copy shows at launch while the app reads GitHub again. It can name private
+  repositories and pull requests. It is tied to one token and deleted when you remove or replace
+  the token. The token is not in it.
 - The token is sent only to `api.github.com` and, for attachments on iOS, to `github.com`.
   Redirects are followed by hand and signed asset addresses are loaded without it.
 - The key and audio are sent only to `api.openai.com`. Recordings are deleted after transcription.
@@ -52,6 +56,7 @@ Open **Settings** in the app and paste:
 | Limit | Why |
 | --- | --- |
 | A fine-grained token covers one owner (you or one organisation). | GitHub's token design. Reviews across several organisations need a token per owner, which the app does not support. |
+| The list may load more slowly with a fine-grained token. | The app uses GitHub's GraphQL search, and falls back to REST when GraphQL refuses the token or finds fewer pull requests. |
 | Check runs may be hidden on private repositories. | Fine-grained tokens have no Checks permission. The app shows commit statuses instead, or says checks are not visible. |
 | Artifacts need GitHub's preview. | GitHub documents them as readable with Pull requests: read; not tried here with a fine-grained token. |
 | Private images and videos in artifacts do not load on the web. | `github.com` sends no CORS headers, so a browser cannot fetch them with the token. A link to GitHub is shown. |

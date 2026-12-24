@@ -1,5 +1,6 @@
 // One page of the open pull request list, filtered by repository.
 import { PullRequestSummary } from "./pull-request.ts";
+import { newerFirst } from "./pull-list.ts";
 import { matchesSearch, parseSearch } from "./pull-search.ts";
 
 export const PAGE_SIZE = 20;
@@ -56,9 +57,7 @@ export function pageOfPulls(
 ): PullPage {
   const wanted = new Set(options.repos);
   const terms = parseSearch(options.search ?? "");
-  const sorted = [...all].sort(
-    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id),
-  );
+  const sorted = [...all].sort(newerFirst);
   const matching = sorted.filter(
     (pull) =>
       (wanted.size === 0 || wanted.has(pull.repo)) &&
