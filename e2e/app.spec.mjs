@@ -39,18 +39,18 @@ async function addComment(page, text, ask = false) {
 
 test("inbox pages and filters by repository", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "24 to read." })).toBeVisible();
+  await expect(page.getByText(/^24 open/)).toBeVisible();
   await expect(page.getByTestId("pull-row")).toHaveCount(20);
   await shot(page, "01-inbox");
   await page.getByRole("button", { name: "Load more" }).click();
   await expect(page.getByTestId("pull-row")).toHaveCount(24);
-  await page.getByRole("button", { name: "Filter repositories" }).click();
+  await page.getByRole("button", { name: /Choose repositories/ }).click();
   await page.getByRole("checkbox", { name: "acme/tools" }).click();
   await shot(page, "02-repo-filter");
   await page.getByRole("button", { name: /^Show \d+ pull requests$/ }).click();
-  await expect(page.getByRole("heading", { name: /of 24 to read\./ })).toBeVisible();
+  await expect(page.getByText(/of 24 open/)).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: /of 24 to read\./ })).toBeVisible();
+  await expect(page.getByText(/of 24 open/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -237,7 +237,7 @@ test("settings saves a token, uses it on GitHub only, and removes it", async ({ 
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Remove GitHub token" }).click();
   await page.getByRole("button", { name: "Back to pull requests" }).click();
-  await expect(page.getByRole("heading", { name: "24 to read." })).toBeVisible();
+  await expect(page.getByText(/^24 open/)).toBeVisible();
 });
 
 test("fits a 360 px phone without sideways scrolling", async ({ page }) => {
@@ -257,11 +257,11 @@ test("goes back from a pull request by the button and by the browser", async ({ 
   await page.getByTestId("pull-row").first().click();
   await expect(page.getByRole("tablist")).toBeVisible();
   await page.getByRole("button", { name: "Back to pull requests" }).click();
-  await expect(page.getByRole("heading", { name: "24 to read." })).toBeVisible();
+  await expect(page.getByText(/^24 open/)).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("tablist")).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "24 to read." })).toBeVisible();
+  await expect(page.getByText(/^24 open/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
