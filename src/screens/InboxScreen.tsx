@@ -13,7 +13,7 @@ import { timeAgo } from "../domain/time.ts";
 import { describeError } from "../github/source.ts";
 import { useAppActive } from "../state/app-active";
 import { useApp } from "../state/app.tsx";
-import { loadedValue, useResource, useStoredCount } from "../state/resource.ts";
+import { loadedValue, pauseReloads, reloadsPausedUntil, useResource, useStoredCount } from "../state/resource.ts";
 import { useScreenFocus } from "../state/screen-focus";
 import { navigate } from "../state/router";
 import { Button, Eyebrow, IconButton, Meta, Notice, SearchField, Skeleton, type } from "../ui/common.tsx";
@@ -33,14 +33,12 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
   const [query, setQuery] = useState("");
   const { desk, wide } = useLayout();
   const [chosen, setChosen] = useState(picked);
-  const pulls = useResource(app.source, `list:${app.extraRepos.join()}`, () =>
-    app.source.listOpenPulls(app.extraRepos),
-  );
+  const listKey = `list:${app.extraRepos.join()}`;
+  const pulls = useResource(app.source, listKey, () => app.source.listOpenPulls(app.extraRepos));
   // One load at a time. A pull or the header button always loads; a return to the screen or the app
   // loads only when the list is a minute old and GitHub is not refusing requests for its rate limit.
   // The list stays on screen while it loads, so the scroll position and the search text remain.
   const pending = useRef(false);
-  const pausedUntil = useRef<number | undefined>(undefined);
   const [pulling, setPulling] = useState(false);
   useEffect(() => {
     if (pulls.loading) return;
@@ -48,7 +46,7 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     setPulling(false);
   }, [pulls.loading]);
   useEffect(() => {
-    pausedUntil.current = isRateLimited(pulls.error) ? Date.now() + RATE_LIMIT_PAUSE_MS : undefined;
+    if (isRateLimited(pulls.error)) pauseReloads(app.source, listKey, Date.now() + RATE_LIMIT_PAUSE_MS);
   }, [pulls.error]);
   const refresh = (spinner: boolean) => {
     if (pending.current) return;
@@ -59,7 +57,12 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
   const refreshIfStale = () => {
     // The first load belongs to useResource; a focus before any data does not start a second one.
     if (pulls.data === undefined) return;
-    const due = shouldRefresh({ now: Date.now(), loadedAt: pulls.loadedAt, loading: pulls.loading, pausedUntil: pausedUntil.current });
+    const due = shouldRefresh({
+      now: Date.now(),
+      loadedAt: pulls.loadedAt,
+      loading: pulls.loading,
+      pausedUntil: reloadsPausedUntil(app.source, listKey),
+    });
     if (due) refresh(false);
   };
   useScreenFocus(refreshIfStale);

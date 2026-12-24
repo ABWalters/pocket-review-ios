@@ -19,6 +19,20 @@ function announceStore(): void {
   for (const listener of storeListeners) listener();
 }
 
+// Background reloads of a key may be paused until a time, such as after a rate-limit refusal. The
+// pause lives with the cache, so it survives the screen that asked for it.
+const pauses = new WeakMap<object, Map<string, number>>();
+
+export function pauseReloads(owner: object, key: string, until: number): void {
+  let map = pauses.get(owner);
+  if (!map) pauses.set(owner, (map = new Map()));
+  map.set(key, until);
+}
+
+export function reloadsPausedUntil(owner: object, key: string): number | undefined {
+  return pauses.get(owner)?.get(key);
+}
+
 export function useStoredCount(): number {
   return useSyncExternalStore(
     (listener) => {
