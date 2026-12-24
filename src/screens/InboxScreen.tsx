@@ -4,14 +4,16 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ListFilter, RefreshCw, Settings, X } from "lucide-react-native";
 import { pageOfPulls, type PullPage } from "../domain/pull-page.ts";
+import type { PullRequest } from "../domain/pull-request.ts";
 import { splitTokens } from "../domain/repo-filter.ts";
 import { listHref, pullHref } from "../domain/route.ts";
+import { parseSearch } from "../domain/pull-search.ts";
 import { timeAgo } from "../domain/time.ts";
 import { describeError } from "../github/source.ts";
 import { useApp } from "../state/app.tsx";
-import { useResource } from "../state/resource.ts";
+import { loadedValue, useResource } from "../state/resource.ts";
 import { navigate } from "../state/router";
-import { Button, Eyebrow, IconButton, Meta, Notice, Skeleton, type } from "../ui/common.tsx";
+import { Button, Eyebrow, IconButton, Meta, Notice, SearchField, Skeleton, type } from "../ui/common.tsx";
 import { useLayout } from "../ui/layout.ts";
 import { c, gutter } from "../ui/theme.ts";
 import { InboxPreview } from "./InboxPreview.tsx";
@@ -25,6 +27,7 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
   const insets = useSafeAreaInsets();
   const [pages, setPages] = useState(1);
   const [filtering, setFiltering] = useState(false);
+  const [query, setQuery] = useState("");
   const { desk, wide } = useLayout();
   const [chosen, setChosen] = useState(picked);
   const pulls = useResource(app.source, `list:${app.extraRepos.join()}`, () =>
@@ -32,9 +35,15 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
   );
   // The address wins; without one, the saved filter applies.
   const selected = repos.length > 0 ? repos : app.repoFilter;
-  const page: PullPage | undefined = pulls.data && pageOfPulls(pulls.data, { repos: selected, page: 1 });
+  // Searches every loaded pull request. Descriptions count only once a pull request was opened.
+  const search = {
+    search: query,
+    descriptionOf: (id: string) => loadedValue<PullRequest>(app.source, `pull:${id}`)?.body,
+  };
+  const searching = parseSearch(query).length > 0;
+  const page: PullPage | undefined = pulls.data && pageOfPulls(pulls.data, { repos: selected, page: 1, ...search });
   const items = pulls.data
-    ? Array.from({ length: pages }, (_, i) => pageOfPulls(pulls.data ?? [], { repos: selected, page: i + 1 }).items).flat()
+    ? Array.from({ length: pages }, (_, i) => pageOfPulls(pulls.data ?? [], { repos: selected, page: i + 1, ...search }).items).flat()
     : [];
   const hasMore = page !== undefined && items.length < page.matching;
 
@@ -42,6 +51,10 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     app.setList("repoFilter", next);
     setPages(1);
     navigate(listHref(next));
+  };
+  const changeQuery = (text: string) => {
+    setQuery(text);
+    setPages(1);
   };
   const tokens = splitTokens(selected, 2);
   const previewed = items.find((pull) => pull.id === chosen)?.id ?? items[0]?.id;
@@ -82,7 +95,13 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
       )}
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
         <Text role="heading" style={[desk ? type.heading : type.display, { flex: 1 }]}>
-          {!page ? "Open pull requests" : selected.length > 0 ? `${page.matching} of ${page.open} to read.` : `${page.open} to read.`}
+          {!page
+            ? "Open pull requests"
+            : searching
+              ? `${page.matching} of ${page.open} match.`
+              : selected.length > 0
+                ? `${page.matching} of ${page.open} to read.`
+                : `${page.open} to read.`}
         </Text>
         {page && (
           <IconButton
@@ -100,6 +119,27 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
         )}
         {desk && <View style={{ flexDirection: "row" }}>{actions}</View>}
       </View>
+      {page && page.open > 0 && (
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <SearchField
+                placeholder="Search titles, repos, authors, numbers"
+                value={query}
+                onChangeText={changeQuery}
+                accessibilityLabel="Search pull requests"
+                autoCorrect={false}
+                autoCapitalize="none"
+                returnKeyType="search"
+              />
+            </View>
+            {query !== "" && <Button label="Clear" kind="plain" onPress={() => changeQuery("")} />}
+          </View>
+          <Text style={[type.meta, { color: c.muted }]}>
+            Searches the loaded pull requests. Descriptions count once a pull request has been opened.
+          </Text>
+        </View>
+      )}
       {page && selected.length > 0 && (
         <View style={{ gap: 8 }}>
           <Text style={[type.body, { color: c.muted }]}>
@@ -124,8 +164,11 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
       ) : !pulls.data ? (
         <Skeleton rows={9} />
       ) : null}
-      {page && page.matching === 0 && (
+      {page && page.matching === 0 && !searching && (
         <Notice title="No open pull requests" body="Pull requests you wrote or were asked to review show here." action="Refresh" onAction={pulls.reload} />
+      )}
+      {page && page.matching === 0 && searching && (
+        <Notice title="No matches" body={`No loaded pull request matches “${query.trim()}”.`} action="Clear search" onAction={() => changeQuery("")} />
       )}
       {items.length > 0 && (
         <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 6 }}>

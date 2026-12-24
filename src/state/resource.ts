@@ -11,6 +11,11 @@ export interface Resource<T> {
   readonly reload: () => void;
 }
 
+// The value already loaded for a key, if any. Unlike useResource, this never starts a load.
+export function loadedValue<T>(owner: object, key: string): T | undefined {
+  return caches.get(owner)?.get(key) as T | undefined;
+}
+
 export function useResource<T>(owner: object, key: string, load: () => Promise<T>): Resource<T> {
   let cache = caches.get(owner);
   if (!cache) caches.set(owner, (cache = new Map()));

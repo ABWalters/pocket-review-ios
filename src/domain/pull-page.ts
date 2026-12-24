@@ -1,5 +1,6 @@
 // One page of the open pull request list, filtered by repository.
 import { PullRequestSummary } from "./pull-request.ts";
+import { matchesSearch, parseSearch } from "./pull-search.ts";
 
 export const PAGE_SIZE = 20;
 
@@ -43,15 +44,26 @@ export function repoCounts(pulls: readonly PullRequestSummary[]): RepoCount[] {
 }
 
 // Newest first, with the id as a tie-break, so pages do not shift between requests.
+// `search` is the search box text; `descriptionOf` gives a pull request's description when it is loaded.
 export function pageOfPulls(
   all: readonly PullRequestSummary[],
-  options: { readonly repos: readonly string[]; readonly page: number },
+  options: {
+    readonly repos: readonly string[];
+    readonly page: number;
+    readonly search?: string;
+    readonly descriptionOf?: (id: string) => string | null | undefined;
+  },
 ): PullPage {
   const wanted = new Set(options.repos);
+  const terms = parseSearch(options.search ?? "");
   const sorted = [...all].sort(
     (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id),
   );
-  const matching = wanted.size === 0 ? sorted : sorted.filter((pull) => wanted.has(pull.repo));
+  const matching = sorted.filter(
+    (pull) =>
+      (wanted.size === 0 || wanted.has(pull.repo)) &&
+      matchesSearch(pull, terms, options.descriptionOf?.(pull.id)),
+  );
   const start = (options.page - 1) * PAGE_SIZE;
   return {
     items: matching.slice(start, start + PAGE_SIZE),
