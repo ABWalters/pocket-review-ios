@@ -116,3 +116,42 @@ test("opens a saved pull request at once and downloads its diff only once", asyn
   await expect(page.getByText(/Could not refresh, showing the saved copy/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText("saved line")).toBeVisible();
 });
+
+// Makes every saved copy two minutes old.
+const age = (page) =>
+  page.evaluate(() => {
+    for (const [key, text] of Object.entries({ ...localStorage })) {
+      if (!key.startsWith("cache:") || key === "cache:index") continue;
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(text), at: Date.now() - 120_000 }));
+    }
+  });
+
+test("reads a saved inbox and pull request once when they are over a minute old", async ({ page }) => {
+  const state = { down: false, delay: 0, sizes: [], paths: [] };
+  await github(page, state);
+  await page.addInitScript((token) => localStorage.setItem("pocket-review:secret:github-token", token), TOKEN);
+  await page.goto("/");
+  await expect(page.getByText(/^45 open/)).toBeVisible();
+  await age(page);
+  state.sizes = [];
+  state.delay = 500;
+  await page.reload();
+  await expect(page.getByText(/refreshing…/)).toBeVisible();
+  await expect(page.getByText(/updated just now/)).toBeVisible();
+  await page.waitForTimeout(1500);
+  // Two searches of 20 for the rows, and two of 100 for the light list.
+  expect(state.sizes.sort((a, b) => a - b)).toEqual([20, 20, 100, 100]);
+
+  await page.goto("/#/pr/o~r~144/changes");
+  await expect(page.getByText("saved line")).toBeVisible();
+  await page.goto("about:blank");
+  await page.goto("/#/settings");
+  await age(page);
+  await page.goto("about:blank");
+  state.paths = [];
+  await page.goto("/#/pr/o~r~144/changes");
+  await expect.poll(() => state.paths.some((path) => path.endsWith("/reviews"))).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(state.paths.filter((path) => path.endsWith("/pulls/144"))).toHaveLength(1);
+  expect(state.paths.filter((path) => path.endsWith("/artifacts"))).toHaveLength(1);
+});

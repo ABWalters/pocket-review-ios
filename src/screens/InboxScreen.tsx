@@ -8,6 +8,7 @@ import { listHref, pullHref } from "../domain/route.ts";
 import { timeAgo } from "../domain/time.ts";
 import { describeError } from "../github/source.ts";
 import { useApp } from "../state/app.tsx";
+import { scoped } from "../state/scoped.tsx";
 import { navigate } from "../state/router";
 import { Button, IconButton, Meta, Notice, Skeleton, type } from "../ui/common.tsx";
 import { useLayout } from "../ui/layout.ts";
@@ -20,7 +21,9 @@ import { RepoFilterSheet } from "./RepoFilterSheet.tsx";
 // The row last previewed on a wide screen, kept while a pull request is open.
 let picked = "";
 
-export function InboxScreen({ repos }: { repos: readonly string[] }) {
+export const InboxScreen = scoped(Inbox);
+
+function Inbox({ repos }: { repos: readonly string[] }) {
   const app = useApp();
   const insets = useSafeAreaInsets();
   const [filtering, setFiltering] = useState(false);

@@ -27,3 +27,13 @@ export function isRateLimited(error: unknown): boolean {
   if (typeof error !== "object" || error === null || !("status" in error)) return false;
   return error.status === 403 || error.status === 429;
 }
+
+// Until when a rate-limit refusal holds background loads back, given when each load last failed.
+export function pausedUntil(
+  ...failures: readonly ({ readonly error: unknown; readonly at: number } | undefined)[]
+): number | undefined {
+  const refused = failures.flatMap((failed) =>
+    failed && isRateLimited(failed.error) ? [failed.at + RATE_LIMIT_PAUSE_MS] : [],
+  );
+  return refused.length > 0 ? Math.max(...refused) : undefined;
+}

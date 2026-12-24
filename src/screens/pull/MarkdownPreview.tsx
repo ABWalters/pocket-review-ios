@@ -7,7 +7,7 @@ import { addedLineNumbers, shownLineNumbers } from "../../domain/patch-lines.ts"
 import type { PullRequestRef } from "../../domain/pull-request.ts";
 import { describeError } from "../../github/source.ts";
 import { useApp } from "../../state/app.tsx";
-import { useResource } from "../../state/resource.ts";
+import { useLoad } from "../../state/query.ts";
 import { Button, Notice, Skeleton, type } from "../../ui/common.tsx";
 import { Markdown } from "../../ui/Markdown.tsx";
 import { c } from "../../ui/theme.ts";
@@ -27,8 +27,11 @@ export function MarkdownPreview({
 }) {
   const { source } = useApp();
   const [picked, setPicked] = useState(-1);
-  const file = useResource(source, `text:${pullRef.repo}:${headSha}:${path}`, () =>
-    source.getFileText(pullRef, headSha, path),
+  const file = useLoad(
+    "text",
+    `${pullRef.repo}:${headSha}:${path}`,
+    () => source.getFileText(pullRef, headSha, path),
+    { fixed: true },
   );
   if (file.data === undefined) {
     return file.error ? (
