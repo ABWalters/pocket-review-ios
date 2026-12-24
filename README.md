@@ -110,7 +110,7 @@ source candidate.
 npm ci
 npm run typecheck -- --incremental false
 output="$(mktemp -d)/readthrough-rune"
-READTHROUGH_OUT="$output" npm run desktop:build
+READTHROUGH_OUT="$output" node desktop/build.mjs
 python3 desktop/verify-bridge.py "$output"
 ```
 
@@ -131,7 +131,7 @@ Needs [Blood](https://github.com/anomalyco/blood) v0.0.19, Clang 19+, the librar
 ```sh
 npm ci
 out=~/.cache/readthrough-blood   # a new directory
-WGPU_NATIVE=/path/to/wgpu-native READTHROUGH_HOST=blood READTHROUGH_OUT="$out" npm run desktop:build
+WGPU_NATIVE=/path/to/wgpu-native READTHROUGH_HOST=blood READTHROUGH_OUT="$out" node desktop/build.mjs
 desktop/blood-launch.sh "$out"
 desktop/build-blood.sh "$out" test   # headless behaviour tests; needs WGPU_NATIVE
 ```
