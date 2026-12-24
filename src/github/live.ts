@@ -3,6 +3,9 @@
 import { newestFirst } from "../domain/artifact.ts";
 import type { CheckRun, PullRequest, PullRequestRef } from "../domain/pull-request.ts";
 import { toPullRequestId } from "../domain/pull-request.ts";
+import { fillList, hasMore, queriesFor, startList, type PullList } from "../domain/pull-list.ts";
+import { PAGE_SIZE } from "../domain/pull-page.ts";
+import { createSearch, type SearchApi } from "./search.ts";
 import { reviewStateOf, sortChecks } from "../domain/review-status.ts";
 import { GitHubError, type GitHubSource } from "./source.ts";
 import type {
@@ -20,7 +23,6 @@ import {
   artifactType,
   checkOfRun,
   checkOfStatus,
-  summaryOf,
   type ArtifactPolicy,
 } from "./summaries.ts";
 
@@ -37,13 +39,19 @@ function decodeBase64Text(content: string): string {
   return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
 }
 
-export function createLiveGitHub(token: string, fetcher: Fetch = fetch): GitHubSource {
-  async function get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
-    const query = new URLSearchParams(params).toString();
-    const url = `${API}${path}${query ? `?${query}` : ""}`;
+// Where the search remembers which of GitHub's two APIs to use. Without one, it asks again.
+const forgetful: SearchApi["memory"] = { read: () => undefined, write: () => {} };
+
+export function createLiveGitHub(
+  token: string,
+  fetcher: Fetch = fetch,
+  memory: SearchApi["memory"] = forgetful,
+): GitHubSource {
+  async function request<T>(url: string, body?: string): Promise<T> {
     let response: Response;
     try {
       response = await fetcher(url, {
+        ...(body === undefined ? {} : { method: "POST", body }),
         headers: {
           Accept: "application/vnd.github+json",
           Authorization: `Bearer ${token}`,
@@ -63,6 +71,26 @@ export function createLiveGitHub(token: string, fetcher: Fetch = fetch): GitHubS
       throw new GitHubError(0, "GitHub sent an unexpected body");
     }
   }
+
+  function get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
+    const query = new URLSearchParams(params).toString();
+    return request<T>(`${API}${path}${query ? `?${query}` : ""}`);
+  }
+
+  const search = createSearch({
+    graphql: (query, variables) => request(`${API}/graphql`, JSON.stringify({ query, variables })),
+    rest: (q, page, size) =>
+      get("/search/issues", {
+        q,
+        advanced_search: "true",
+        sort: "updated",
+        order: "desc",
+        per_page: String(size),
+        page: String(page),
+      }),
+    memory,
+  });
+  const more = (list: PullList, count: number) => fillList(list, count, PAGE_SIZE, search);
 
   // Reads pages until one comes back short, or the page limit is reached.
   async function paged<T>(
@@ -137,23 +165,23 @@ export function createLiveGitHub(token: string, fetcher: Fetch = fetch): GitHubS
   };
 
   return {
-    async listOpenPulls(extraRepos) {
-      const queries = [
-        "is:pr is:open author:@me",
-        "is:pr is:open review-requested:@me",
-        ...extraRepos.map((repo) => `is:pr is:open repo:${repo}`),
-      ];
-      const byId = new Map<string, ReturnType<typeof summaryOf>>();
-      // One query at a time: GitHub's search limit is small.
-      for (const q of queries) {
-        const items = await paged<GhSearchItem>("/search/issues", 10, { q }, (body) =>
-          (body as { items: GhSearchItem[] }).items,
-        );
-        for (const summary of items.map(summaryOf)) {
-          byId.set(summary.id, summary);
-        }
-      }
-      return [...byId.values()];
+    listPulls: (extraRepos, repos, count) =>
+      fillList(
+        startList(queriesFor(extraRepos, repos)),
+        count,
+        Math.min(100, Math.max(PAGE_SIZE, count)),
+        search,
+      ),
+
+    morePulls: (list) => more(list, list.items.length + PAGE_SIZE),
+
+    async listAllPulls(extraRepos) {
+      let list = startList(queriesFor(extraRepos, []));
+      // GitHub returns at most 1,000 results for one search.
+      do {
+        list = await fillList(list, list.items.length + 100, 100, search);
+      } while (hasMore(list) && list.items.length < 3000);
+      return [...list.items];
     },
 
     async getPull(ref) {
