@@ -86,8 +86,9 @@ export function openCache(store: KeyValue, owner: string, limits: CacheLimits): 
 
   // The entry to give up for `key`: the least recently used, large kinds first.
   const victim = (index: Index, key: string) => {
+    // The new entry is a candidate too: a large one is not saved at the cost of a list.
+    const large = index.entries.find((entry) => limits.first?.some((prefix) => entry.key.startsWith(prefix)));
     const others = index.entries.filter((entry) => entry.key !== key);
-    const large = others.find((entry) => limits.first?.some((prefix) => entry.key.startsWith(prefix)));
     return (large ?? others[0] ?? index.entries[0]!).key;
   };
 

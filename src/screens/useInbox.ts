@@ -27,14 +27,9 @@ export function useInbox(selected: readonly string[], query: string) {
   const list = useResource<PullList>(
     app.source,
     listKey,
-<<<<<<< HEAD
-    (held) => app.source.listPulls(app.extraRepos, selected, held?.items.length ?? PAGE_SIZE),
-    keptList,
-=======
     (held) =>
       app.source.listPulls(app.extraRepos, selected, Math.max(PAGE_SIZE, held?.items.length ?? 0)),
-    keep(listKey),
->>>>>>> feat/inbox-data
+    keptList,
   );
   // The rows come first. Once they have, a new filter does not hold the light list back again,
   // which would drop a load in progress.
@@ -44,14 +39,8 @@ export function useInbox(selected: readonly string[], query: string) {
     app.source,
     `all:${extra}`,
     () => app.source.listAllPulls(app.extraRepos),
-<<<<<<< HEAD
     keptAll,
-    // The rows come first.
-    list.data !== undefined || list.error !== null,
-=======
-    keep(`all:${extra}`),
     rows.current,
->>>>>>> feat/inbox-data
   );
   const loading = list.loading || all.loading;
   const error = list.error ?? all.error;

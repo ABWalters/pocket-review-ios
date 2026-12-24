@@ -68,3 +68,10 @@ test("gives up pull request pages before the list", () => {
   cache.write("pull:2", "z".repeat(150), 0);
   expect(["page:", "pull:1", "pull:2"].map((key) => !!cache.read(key))).toEqual([true, false, true]);
 });
+
+test("does not save a page that only fits without the list", () => {
+  const cache = openCache(memory(), "a", { size: 450, counts: {}, first: ["pull:"] });
+  cache.write("page:", "x".repeat(150), 0);
+  cache.write("pull:1", "y".repeat(300), 0);
+  expect(["page:", "pull:1"].map((key) => !!cache.read(key))).toEqual([true, false]);
+});

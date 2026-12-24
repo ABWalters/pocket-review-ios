@@ -66,14 +66,15 @@ export function useReview(pull: PullRequest) {
   const [order, setOrder] = useState<Order>("reading");
   const [shape, setShape] = useState<Shape>("list");
 
-  // A refresh can bring new commits under an open composer. Close it and keep the text, so the
+  // A refresh can bring new commits, or a new base, under an open composer. Close it and keep the text, so the
   // reader looks at the lines again before adding the comment.
-  const head = useRef(pull.headSha);
+  const commits = `${pull.headSha}:${pull.baseSha ?? ""}`;
+  const seen = useRef(commits);
   useEffect(() => {
-    if (head.current === pull.headSha) return;
-    head.current = pull.headSha;
+    if (seen.current === commits) return;
+    seen.current = commits;
     setSelection(null);
-  }, [pull.headSha]);
+  }, [commits]);
 
   const drafts: Draft[] = useMemo(
     () => app.notes.list(pull.id, pull.headSha),
