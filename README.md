@@ -109,7 +109,7 @@ candidate.
 npm ci
 npm run typecheck -- --incremental false
 output="$(mktemp -d)/readthrough-rune"
-READTHROUGH_OUT="$output" npm run desktop:build
+READTHROUGH_OUT="$output" node desktop/build.mjs
 python3 desktop/verify-bridge.py "$output"
 ```
 
