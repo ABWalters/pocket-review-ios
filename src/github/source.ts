@@ -21,7 +21,9 @@ export interface GitHubSource {
   morePulls(list: PullList): Promise<PullList>;
   // Every one of them, for repository counts and search.
   listAllPulls(extraRepos: readonly string[]): Promise<PullRequestSummary[]>;
-  getPull(ref: PullRequestRef): Promise<PullRequest>;
+  // With `held`, files and commits are read again only if the head or base commit changed.
+  // Reviews and checks are always read: they change without a new commit.
+  getPull(ref: PullRequestRef, held?: PullRequest): Promise<PullRequest>;
   getFileText(ref: PullRequestRef, sha: string, path: string): Promise<string>;
   // Newest first. `available` is false when GitHub does not let this token read artifacts.
   listArtifacts(

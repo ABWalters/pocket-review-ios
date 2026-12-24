@@ -4,12 +4,12 @@ import { Keyboard, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { continueLabel, topFolderOf } from "../../domain/overview.ts";
 import { NO_FILTERS } from "../../domain/files-panel.ts";
-import { parsePullRequestId, type PullRequest } from "../../domain/pull-request.ts";
+import type { PullRequest } from "../../domain/pull-request.ts";
 import { pullHref, type PullView } from "../../domain/route.ts";
 import { describeError } from "../../github/source.ts";
-import { useApp } from "../../state/app.tsx";
+import { useApp, useKeep } from "../../state/app.tsx";
 import { takeFolder } from "../../state/intent.ts";
-import { useResource } from "../../state/resource.ts";
+import { useResource, type Resource } from "../../state/resource.ts";
 import { navigate } from "../../state/router";
 import { Button, IconButton, Notice, Skeleton } from "../../ui/common.tsx";
 import { useLayout } from "../../ui/layout.ts";
@@ -22,6 +22,7 @@ import { headerProps } from "./FileCard.tsx";
 import { Desk, DESK_HEAD, READ_BAR, ReadingBar, type DeskView } from "./Desk.tsx";
 import { FileHeader } from "./FileHeader.tsx";
 import { Files, FilesSheet } from "./FilesSheet.tsx";
+import { Freshness } from "./Freshness.tsx";
 import { Notes } from "./Notes.tsx";
 import { Overview } from "./Overview.tsx";
 import { ViewSheet } from "./SettingsSheets.tsx";
@@ -29,6 +30,7 @@ import { TabPager, usePager } from "./TabPager.tsx";
 import { TABS, TOP_ROW, TopRow } from "./TopRow.tsx";
 import { useArticle } from "./useArticle.ts";
 import { useFold } from "./useFold.ts";
+import { usePull } from "./usePull.ts";
 import { useKeyboardOpen } from "../../platform/keyboard";
 import { useReview } from "./useReview.ts";
 import { ArrowLeft } from "lucide-react-native";
@@ -43,13 +45,9 @@ interface Props {
 }
 
 export function PullScreen(props: Props) {
-  const app = useApp();
   const insets = useSafeAreaInsets();
-  const ref = parsePullRequestId(props.id);
-  const pull = useResource(app.source, `pull:${props.id}`, () =>
-    ref ? app.source.getPull(ref) : Promise.reject(new Error("Bad address")),
-  );
-  if (pull.data) return <Loaded key={pull.data.id} {...props} pull={pull.data} reload={pull.reload} />;
+  const pull = usePull(props.id);
+  if (pull.data) return <Loaded key={pull.data.id} {...props} pull={pull.data} state={pull} />;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, paddingHorizontal: gutter }}>
       <IconButton label="Back to pull requests" onPress={() => navigate("#/")} style={{ alignSelf: "flex-start" }}>
@@ -64,13 +62,25 @@ export function PullScreen(props: Props) {
   );
 }
 
-function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullRequest; reload: () => void }) {
+function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRequest; state: Resource<PullRequest> }) {
+  const { reload } = state;
   const app = useApp();
   const insets = useSafeAreaInsets();
   const review = useReview(pull);
-  const artifacts = useResource(app.source, `artifacts:${pull.id}:${pull.headSha}:${app.trusted.join()}`, () =>
-    app.source.listArtifacts(review.ref, pull.headSha, app.trusted),
+  const artifactsKey = `artifacts:${pull.id}:${pull.headSha}:${app.trusted.join()}`;
+  const artifacts = useResource(
+    app.source,
+    artifactsKey,
+    () => app.source.listArtifacts(review.ref, pull.headSha, app.trusted),
+    useKeep(artifactsKey),
   );
+  // Artifacts change without a new commit, so they are read again with the pull request.
+  const readAt = useRef(state.loadedAt);
+  useEffect(() => {
+    if (readAt.current === state.loadedAt) return;
+    readAt.current = state.loadedAt;
+    artifacts.reload();
+  }, [state.loadedAt]);
   const [sheet, setSheet] = useState<"files" | "view" | null>(null);
   const [topHidden, setTopHidden] = useState(false);
   // Where each tab was last scrolled to, to tell which way it is going.
@@ -168,6 +178,7 @@ function Loaded({ view, compose, artifact, pull, reload }: Props & { pull: PullR
         style={Platform.OS === "web" ? ({ touchAction: "pan-y" } as object) : undefined}
         contentContainerStyle={[{ width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: insets.top + TOP_ROW + 8, paddingHorizontal: tab === "changes" ? 12 : gutter, paddingBottom: insets.bottom + 110, gap: 16 }, desk && { paddingTop: tab === "changes" ? 12 : gutter, paddingBottom: 40 }, desk && tab === "changes" && { maxWidth: "100%" }]}
       >
+        <Freshness loading={state.loading} error={state.error} />
         {tab !== "overview" && !desk && <ArticleHead review={review} />}
         {tab === "overview" && (
           <Overview

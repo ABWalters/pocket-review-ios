@@ -6,6 +6,7 @@ import { parseViewSettings, type ViewSettings } from "../domain/view-settings.ts
 import { createLiveGitHub } from "../github/live.ts";
 import type { Verdict } from "../github/search.ts";
 import type { GitHubSource } from "../github/source.ts";
+import type { Keep } from "./resource.ts";
 import { CACHE_SIZE } from "../storage/budget";
 import { clearCache, openCache, ownerOf, type Cache } from "../storage/cache.ts";
 import { kv } from "../storage/kv";
@@ -38,9 +39,22 @@ interface App extends Lists {
 }
 
 // Each saved list filter is one entry.
-const CACHE_COUNTS = { "page:": 8, "all:": 2 };
+const CACHE_LIMITS = {
+  size: CACHE_SIZE,
+  counts: { "page:": 8, "all:": 2, "pull:": 50, "artifacts:": 50 },
+  // Pull request pages are large; they make room before the lists do.
+  first: ["pull:", "artifacts:"],
+};
 
 const Context = createContext<App | null>(null);
+
+// Saves a loaded value on the device. Nothing is saved in the demo.
+export function useKeep<T>(key: string): Keep<T> | undefined {
+  const { cache } = useApp();
+  return cache
+    ? { read: () => cache.read<T>(key), write: (value, at) => cache.write(key, value, at) }
+    : undefined;
+}
 
 export function useApp(): App {
   const app = useContext(Context);
@@ -84,7 +98,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const token = secrets?.token ?? "";
   const cache = useMemo(
-    () => (token ? openCache(kv, ownerOf(token), { size: CACHE_SIZE, counts: CACHE_COUNTS }) : null),
+    () => (token ? openCache(kv, ownerOf(token), CACHE_LIMITS) : null),
     [token],
   );
   const source = useMemo(
