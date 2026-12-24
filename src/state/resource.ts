@@ -1,8 +1,27 @@
 // Loads a value once per key and keeps it for the session, with a reload. A new data source gets
 // its own cache, so one token never sees another's data.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 const caches = new WeakMap<object, Map<string, unknown>>();
+
+// Counts every value stored by any resource, so a screen that reads `loadedValue` can render again
+// when a value it reads arrives.
+let stored = 0;
+const storeListeners = new Set<() => void>();
+function announceStore(): void {
+  stored++;
+  for (const listener of storeListeners) listener();
+}
+
+export function useStoredCount(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      storeListeners.add(listener);
+      return () => storeListeners.delete(listener);
+    },
+    () => stored,
+  );
+}
 
 export interface Resource<T> {
   readonly data: T | undefined;
@@ -33,6 +52,7 @@ export function useResource<T>(owner: object, key: string, load: () => Promise<T
     load().then(
       (value) => {
         cache.set(key, value);
+        announceStore();
         if (live) setState({ key, error: null, loading: false });
       },
       (error: unknown) => live && setState({ key, error, loading: false }),

@@ -11,7 +11,7 @@ import { parseSearch } from "../domain/pull-search.ts";
 import { timeAgo } from "../domain/time.ts";
 import { describeError } from "../github/source.ts";
 import { useApp } from "../state/app.tsx";
-import { loadedValue, useResource } from "../state/resource.ts";
+import { loadedValue, useResource, useStoredCount } from "../state/resource.ts";
 import { navigate } from "../state/router";
 import { Button, Eyebrow, IconButton, Meta, Notice, SearchField, Skeleton, type } from "../ui/common.tsx";
 import { useLayout } from "../ui/layout.ts";
@@ -35,7 +35,9 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
   );
   // The address wins; without one, the saved filter applies.
   const selected = repos.length > 0 ? repos : app.repoFilter;
-  // Searches every loaded pull request. Descriptions count only once a pull request was opened.
+  // Searches every loaded pull request. Descriptions count only once a pull request was opened, so
+  // render again when any description arrives.
+  useStoredCount();
   const search = {
     search: query,
     descriptionOf: (id: string) => loadedValue<PullRequest>(app.source, `pull:${id}`)?.body,
