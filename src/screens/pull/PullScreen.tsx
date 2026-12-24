@@ -71,16 +71,17 @@ function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRe
   const insets = useSafeAreaInsets();
   const review = useReview(pull);
   // Artifacts change without a new commit, so they are read again whenever the pull request is
-  // newer than they are.
+  // newer than they are. Not while the pull request is loading: artifacts read meanwhile would
+  // look older than it and be read twice. A saved list still shows.
   const artifacts = useLoad(
     "artifacts",
     `${pull.id}:${pull.headSha}:${app.trusted.join()}`,
     () => app.source.listArtifacts(review.ref, pull.headSha, app.trusted),
-    { save: true, fixed: true },
+    { save: true, fixed: true, enabled: !state.loading },
   );
   useEffect(() => {
-    if ((artifacts.loadedAt ?? 0) < (state.loadedAt ?? 0)) artifacts.reload();
-  }, [state.loadedAt]);
+    if (!state.loading && (artifacts.loadedAt ?? 0) < (state.loadedAt ?? 0)) artifacts.reload();
+  }, [state.loading, state.loadedAt]);
   const [sheet, setSheet] = useState<"files" | "view" | null>(null);
   const [topHidden, setTopHidden] = useState(false);
   // Where each tab was last scrolled to, to tell which way it is going.
