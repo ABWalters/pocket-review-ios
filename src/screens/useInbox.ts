@@ -32,16 +32,20 @@ export function useInbox(selected: readonly string[], query: string) {
   const list = useResource<PullList>(
     app.source,
     listKey,
-    (held) => app.source.listPulls(app.extraRepos, selected, held?.items.length ?? PAGE_SIZE),
+    (held) =>
+      app.source.listPulls(app.extraRepos, selected, Math.max(PAGE_SIZE, held?.items.length ?? 0)),
     keep(listKey),
   );
+  // The rows come first. Once they have, a new filter does not hold the light list back again,
+  // which would drop a load in progress.
+  const rows = useRef(false);
+  rows.current ||= list.data !== undefined || list.error !== null;
   const all = useResource<PullRequestSummary[]>(
     app.source,
     `all:${extra}`,
     () => app.source.listAllPulls(app.extraRepos),
     keep(`all:${extra}`),
-    // The rows come first.
-    list.data !== undefined || list.error !== null,
+    rows.current,
   );
   const loading = list.loading || all.loading;
   const error = list.error ?? all.error;
