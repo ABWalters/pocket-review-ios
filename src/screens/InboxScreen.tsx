@@ -1,24 +1,25 @@
-// The open pull requests, newest first, 20 at a time, with the repository filter.
+// The open pull requests, newest first, 20 at a time. The header filters by repository and searches.
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ListFilter, RefreshCw, Settings, X } from "lucide-react-native";
+import { Settings } from "lucide-react-native";
+import { countLine, scopeTitle } from "../domain/inbox-header.ts";
 import { pageOfPulls, type PullPage } from "../domain/pull-page.ts";
 import type { PullRequest } from "../domain/pull-request.ts";
-import { splitTokens } from "../domain/repo-filter.ts";
-import { listHref, pullHref } from "../domain/route.ts";
 import { parseSearch } from "../domain/pull-search.ts";
 import { isRateLimited, RATE_LIMIT_PAUSE_MS, shouldRefresh } from "../domain/refresh.ts";
+import { listHref, pullHref } from "../domain/route.ts";
 import { timeAgo } from "../domain/time.ts";
 import { describeError } from "../github/source.ts";
 import { useAppActive } from "../state/app-active";
 import { useApp } from "../state/app.tsx";
 import { loadedValue, pauseReloads, reloadsPausedUntil, useResource, useStoredCount } from "../state/resource.ts";
-import { useScreenFocus } from "../state/screen-focus";
 import { navigate } from "../state/router";
-import { Button, Eyebrow, IconButton, Meta, Notice, SearchField, Skeleton, type } from "../ui/common.tsx";
+import { useScreenFocus } from "../state/screen-focus";
+import { Button, IconButton, Meta, Notice, Skeleton, type } from "../ui/common.tsx";
 import { useLayout } from "../ui/layout.ts";
 import { c, gutter } from "../ui/theme.ts";
+import { InboxHeader } from "./InboxHeader.tsx";
 import { InboxPreview } from "./InboxPreview.tsx";
 import { RepoFilterSheet } from "./RepoFilterSheet.tsx";
 
@@ -35,7 +36,7 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
   const [chosen, setChosen] = useState(picked);
   const listKey = `list:${app.extraRepos.join()}`;
   const pulls = useResource(app.source, listKey, () => app.source.listOpenPulls(app.extraRepos));
-  // One load at a time. A pull or the header button always loads; a return to the screen or the app
+  // One load at a time. A pull or the Refresh link always loads; a return to the screen or the app
   // loads only when the list is a minute old and GitHub is not refusing requests for its rate limit.
   // The list stays on screen while it loads, so the scroll position and the search text remain.
   const pending = useRef(false);
@@ -82,6 +83,12 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     ? Array.from({ length: pages }, (_, i) => pageOfPulls(pulls.data ?? [], { repos: selected, page: i + 1, ...search }).items).flat()
     : [];
   const hasMore = page !== undefined && items.length < page.matching;
+  // The counts for the header line and the empty state. Each one ignores the search or the repos it names.
+  const inScope = pulls.data ? pageOfPulls(pulls.data, { repos: selected, page: 1 }).matching : 0;
+  const elsewhere =
+    page && searching && selected.length > 0
+      ? pageOfPulls(pulls.data ?? [], { repos: [], page: 1, ...search }).matching - page.matching
+      : 0;
 
   const choose = (next: string[]) => {
     app.setList("repoFilter", next);
@@ -92,7 +99,6 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     setQuery(text);
     setPages(1);
   };
-  const tokens = splitTokens(selected, 2);
   const previewed = items.find((pull) => pull.id === chosen)?.id ?? items[0]?.id;
   const open = (id: string) => {
     if (!desk) return navigate(pullHref(id));
@@ -100,19 +106,33 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
     setChosen(id);
   };
 
-  // A phone pulls down to refresh, so it has no header button. Web and the desk layout keep one.
-  const pullable = Platform.OS !== "web" && !desk;
-  const actions = (
-    <>
-        {!pullable && (
-          <IconButton label="Refresh" onPress={() => refresh(false)} disabled={pulls.loading}>
-            <RefreshCw size={18} color={c.fg2} />
-          </IconButton>
-        )}
+  const status = pulls.loading
+    ? "updating…"
+    : pulls.loadedAt !== undefined
+      ? `updated ${timeAgo(new Date(pulls.loadedAt).toISOString())}`
+      : "";
+  // A phone pulls down to refresh. Web and the desk layout show the status as a refresh button.
+  const refreshable = Platform.OS === "web" || desk;
+  const header = (
+    <InboxHeader
+      title={scopeTitle(selected)}
+      count={page ? countLine({ open: page.open, inScope, matching: page.matching, query, repos: selected }) : ""}
+      status={status}
+      busy={pulls.loading}
+      refreshable={refreshable}
+      desk={desk}
+      scoped={selected.length > 0}
+      query={query}
+      onQuery={changeQuery}
+      onChooseRepos={() => page && setFiltering(true)}
+      onShowAllRepos={() => choose([])}
+      onRefresh={() => refresh(false)}
+      settings={
         <IconButton label="Settings" onPress={() => navigate("#/settings")}>
           <Settings size={20} color={c.fg2} />
         </IconButton>
-    </>
+      }
+    />
   );
   const list = (
     <ScrollView
@@ -120,95 +140,30 @@ export function InboxScreen({ repos }: { repos: readonly string[] }) {
       contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", padding: desk ? 16 : gutter, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 16 }}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => refresh(true)} />}
     >
-      {!desk && (
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <View style={{ flex: 1 }}>
-            <Eyebrow>Open pull requests</Eyebrow>
-          </View>
-          {actions}
-        </View>
-      )}
       {app.demo && (
         <Pressable accessibilityRole="button" onPress={() => navigate("#/settings")} style={{ padding: 12, borderRadius: 6, backgroundColor: c.track }}>
           <Text style={type.ui}>Demo data, all made up. Add a GitHub token in Settings ›</Text>
         </Pressable>
       )}
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-        <Text role="heading" style={[desk ? type.heading : type.display, { flex: 1 }]}>
-          {!page
-            ? "Open pull requests"
-            : searching
-              ? `${page.matching} of ${page.open} match.`
-              : selected.length > 0
-                ? `${page.matching} of ${page.open} to read.`
-                : `${page.open} to read.`}
-        </Text>
-        {page && (
-          <IconButton
-            label={selected.length ? `Filter repositories, ${selected.length} selected` : "Filter repositories"}
-            onPress={() => setFiltering(true)}
-            style={{ borderWidth: 1, borderRadius: 6, borderColor: selected.length ? c.fg : c.line, backgroundColor: selected.length ? c.track : c.bg }}
-          >
-            <ListFilter size={18} color={c.fg} />
-            {selected.length > 0 && (
-              <View style={{ position: "absolute", top: -6, right: -6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: c.btn, alignItems: "center", justifyContent: "center" }}>
-                <Text style={[type.meta, { color: c.btnText }]}>{selected.length}</Text>
-              </View>
-            )}
-          </IconButton>
-        )}
-        {desk && <View style={{ flexDirection: "row" }}>{actions}</View>}
-      </View>
-      {page && page.open > 0 && (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <SearchField
-                placeholder="Search titles, repos, authors, numbers"
-                value={query}
-                onChangeText={changeQuery}
-                accessibilityLabel="Search pull requests"
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-              />
-            </View>
-            {query !== "" && <Button label="Clear" kind="plain" onPress={() => changeQuery("")} />}
-          </View>
-          <Text style={[type.meta, { color: c.muted }]}>
-            Searches the loaded pull requests. Descriptions count once a pull request has been opened.
-          </Text>
-        </View>
-      )}
-      {page && selected.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Text style={[type.body, { color: c.muted }]}>
-            From {selected.length} of {page.repos.length} repos
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-            {tokens.shown.map((repo) => (
-              <View key={repo} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 10, borderRadius: 22, borderWidth: 1, borderColor: c.line, maxWidth: 220 }}>
-                <Text numberOfLines={1} style={[type.meta, { flexShrink: 1 }]}>{repo}</Text>
-                <IconButton label={`Remove ${repo}`} onPress={() => choose(selected.filter((item) => item !== repo))}>
-                  <X size={14} color={c.fg2} />
-                </IconButton>
-              </View>
-            ))}
-            {tokens.more > 0 && <Text style={type.meta}>+{tokens.more} more</Text>}
-            <Button label="Clear" kind="plain" onPress={() => choose([])} />
-          </View>
-        </View>
-      )}
+      {header}
       {!pulls.data && pulls.error ? (
         <Notice title="Could not load pull requests" body={describeError(pulls.error)} action="Try again" onAction={pulls.reload} />
       ) : !pulls.data ? (
         <Skeleton rows={9} />
       ) : null}
-      {page && page.matching === 0 && !searching && (
-        <Notice title="No open pull requests" body="Pull requests you wrote or were asked to review show here." action="Refresh" onAction={pulls.reload} />
+      {page && page.matching === 0 && !searching && selected.length === 0 && (
+        <Notice title="No open pull requests" body="Pull requests you wrote or were asked to review show here." action="Refresh" onAction={() => refresh(false)} />
+      )}
+      {page && page.matching === 0 && !searching && selected.length > 0 && (
+        <Notice title={`Nothing open in ${scopeTitle(selected)}`} action="Show all repos" onAction={() => choose([])} />
       )}
       {page && page.matching === 0 && searching && (
-        <Notice title="No matches" body={`No loaded pull request matches “${query.trim()}”.`} action="Clear search" onAction={() => changeQuery("")} />
+        <Notice
+          title={`No match for “${query.trim()}”${selected.length > 0 ? ` in ${scopeTitle(selected)}` : ""}`}
+          body={elsewhere > 0 ? `${elsewhere} in other repos.` : "Try a word from the title, a repo or a number."}
+          action={elsewhere > 0 ? "Search all repos" : "Clear search"}
+          onAction={elsewhere > 0 ? () => choose([]) : () => changeQuery("")}
+        />
       )}
       {items.length > 0 && (
         <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 6 }}>
