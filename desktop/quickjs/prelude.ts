@@ -2,13 +2,23 @@
 // React reads `setTimeout` while its modules load.
 import * as os from "qjs:os";
 import * as std from "qjs:std";
+import { curlFetch } from "./fetch-curl.ts";
+import { Url } from "./url.ts";
+import { decodeUtf8 } from "./utf8.ts";
 
 const log = (...args: unknown[]) => {
   std.err.puts(`${args.map(String).join(" ")}\n`);
   std.err.flush();
 };
 
-// Route queries only: read one value from a string, or print an object.
+// `fetch` sends strings, so this is only for base64 file contents.
+class Decoder {
+  decode(bytes: Uint8Array) {
+    return decodeUtf8(bytes);
+  }
+}
+
+// Route and API queries: read one value from a string, or print an object.
 class Query {
   private readonly pairs: [string, string][];
   constructor(init: string | Record<string, string>) {
@@ -29,10 +39,18 @@ class Query {
 }
 
 Object.assign(globalThis, {
-  process: { env: { READTHROUGH_WRAP: std.getenv("READTHROUGH_WRAP") } },
+  process: {
+    env: {
+      READTHROUGH_WRAP: std.getenv("READTHROUGH_WRAP"),
+      READTHROUGH_INPUTS: std.getenv("READTHROUGH_INPUTS"),
+    },
+  },
   // stdout carries the protocol, so every log goes to stderr.
   console: { log, info: log, warn: log, error: log, debug: log },
   setTimeout: os.setTimeout,
   clearTimeout: os.clearTimeout,
   URLSearchParams: Query,
+  URL: Url,
+  TextDecoder: Decoder,
+  fetch: curlFetch,
 });

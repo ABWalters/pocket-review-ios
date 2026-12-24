@@ -132,7 +132,30 @@ function spans(instance: Instance, inherited: Omit<Span, "text">): Span[] {
   });
 }
 
-export function encoder(presses: Map<number, () => void>) {
+// Text fields, for a host that has them (Blood). The host owns the text being typed; `rev` rises
+// when the app changes it for another reason, such as clearing a saved token.
+export interface Inputs {
+  readonly props: Map<number, Props>;
+  readonly typed: Map<number, string>;
+  readonly revs: Map<number, number>;
+}
+
+function field(inputs: Inputs, id: number, props: Props) {
+  inputs.props.set(id, props);
+  const typed = inputs.typed.get(id);
+  if (typeof props.value === "string" && typed !== undefined && props.value !== typed) {
+    inputs.typed.delete(id);
+    inputs.revs.set(id, (inputs.revs.get(id) ?? 0) + 1);
+  }
+  return {
+    value: typeof props.value === "string" ? props.value : "",
+    rev: inputs.revs.get(id) ?? 0,
+    placeholder: String(props.placeholder ?? ""),
+    secret: props.secureTextEntry === true,
+  };
+}
+
+export function encoder(presses: Map<number, () => void>, inputs?: Inputs) {
   function encode(instance: Instance): Node | null {
     const { type, props } = instance;
     // A `Pressable` may compute its style from its state.
@@ -153,6 +176,10 @@ export function encoder(presses: Map<number, () => void>) {
       presses.delete(instance.id);
     }
     const base = { id: instance.id, key: null, props: mapped };
+    if (type === "TextInput" && inputs) {
+      mapped.input = field(inputs, instance.id, props);
+      return { ...base, kind: "text" };
+    }
     if (type === "Icon") {
       Object.assign(mapped, { text: props.glyph, icon: props.icon });
       return { ...base, kind: "text" };

@@ -5,6 +5,7 @@ pub struct State {
     tree: Option<Node> = .None
     pending: std.bytes.Bytes
     pan: u64 = 0u64
+    drafts: Vec<Draft> = []
 }
 
 /// The app's own typefaces, copied next to the binary by `build-blood.sh`.
@@ -41,7 +42,9 @@ fn receive(mut s: State) -> bool needs { std.sys.Stdio, std.os.Libc } {
     let line = bytes[start..(end - 1u64)]
     try {
         let command: Command = std.json.decode_bytes(line)?
-        s.tree = .Some(move command.tree)
+        let tree = move command.tree
+        restore(mut tree, s.drafts)
+        s.tree = .Some(move tree)
     } catch {
         std.json.Bad { .. } => std.sys.Stdio.eprintln("readthrough: bad tree from helper")
     }
@@ -63,12 +66,19 @@ fn send(line: std.bytes.Bytes) -> bool needs { std.sys.Stdio } {
 
 fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Stdio, std.os.Libc } {
     match move msg {
-        .Press { id } => {
-            let out = std.bytes.Bytes.new()
-            out.push_str("{\"type\":\"press\",\"id\":")
-            out.push_u64(id)
-            out.push_str("}\n")
-            if !send(out) { cmds.quit() }
+        .Press { id } => if !send(event("press", id, .None)) { cmds.quit() }
+        .Submit { id } => if !send(event("submit", id, .None)) { cmds.quit() }
+        .Typed { id, rev, text } => {
+            if !send(event("change", id, .Some(text.clone()))) { cmds.quit() }
+            keep(mut s.drafts, move Draft { id, rev, text: move text })
+            if s.tree is .Some(_) {
+                let tree = std.mem.replace(mut s.tree, .None)
+                if tree is .Some(node) {
+                    let node = move node
+                    restore(mut node, s.drafts)
+                    s.tree = .Some(move node)
+                }
+            }
         }
         // The screens pick their layout from the window's size.
         .Resized { width, height } => {
@@ -89,8 +99,12 @@ fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.S
 
 fn draw(s: State, mut v: ui.View<Msg>) {
     let width = v.width()
-    v.key(ui.KeyIn.Left, ui.Mods {}, Msg.Pan { by: -8i64 })
-    v.key(ui.KeyIn.Right, ui.Mods {}, Msg.Pan { by: 8i64 })
+    // The arrows move the caret instead while there is a field on screen.
+    let typing = if s.tree is .Some(tree) { has_input(tree) } else { false }
+    if !typing {
+        v.key(ui.KeyIn.Left, ui.Mods {}, Msg.Pan { by: -8i64 })
+        v.key(ui.KeyIn.Right, ui.Mods {}, Msg.Pan { by: 8i64 })
+    }
     v.key(ui.KeyIn.Char { ch: 'q' }, ui.Mods { cmd: true }, Msg.Quit)
     let white = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xffffffu32, 1.0)) })
     v.col("root", ui.Box { h: ui.Sizing.Fill, style: white }) { mut v =>

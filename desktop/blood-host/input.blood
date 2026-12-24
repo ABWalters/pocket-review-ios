@@ -1,0 +1,89 @@
+/// Text fields. `ui` keeps the caret, selection, undo and clipboard; the text being typed is held
+/// here, so a tree that is one keystroke behind does not undo it.
+namespace readthrough
+
+pub struct Draft { id: u64, rev: u64, text: str }
+
+/// Replaces the field's earlier draft.
+fn keep(mut drafts: Vec<Draft>, move next: Draft) {
+    for i in 0..drafts.len() {
+        if drafts[i].id == next.id {
+            drafts[i] = move next
+            return
+        }
+    }
+    drafts.push(move next)
+}
+
+/// The typed text for a field the app has not changed since.
+fn typed(n: Node, drafts: Vec<Draft>) -> Option<Input> {
+    let .Some(input) = n.props.input else { return .None }
+    for i in 0..drafts.len() {
+        if drafts[i].id == n.id && drafts[i].rev == input.rev {
+            return .Some(Input { value: drafts[i].text.clone(), rev: input.rev, placeholder: input.placeholder.clone(), secret: input.secret })
+        }
+    }
+    .None
+}
+
+/// Puts the typed text back into a tree.
+fn restore(mut n: Node, drafts: Vec<Draft>) {
+    let next = typed(n, drafts)
+    if next is .Some(_) { n.props.input = move next }
+    for i in 0..n.children.len() { restore(mut n.children[i], drafts) }
+}
+
+fn has_input(n: Node) -> bool {
+    if n.props.input is .Some(_) { return true }
+    for i in 0..n.children.len() {
+        if has_input(n.children[i]) { return true }
+    }
+    false
+}
+
+/// One line of JSON for the helper.
+fn event(kind: str, id: u64, text: Option<str>) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"type\":\"")
+    out.push_str(kind)
+    out.push_str("\",\"id\":")
+    out.push_u64(id)
+    if text is .Some(typed) {
+        out.push_str(",\"text\":")
+        out.push_str(std.json.encode(typed))
+    }
+    out.push_str("}\n")
+    out
+}
+
+/// A field with its placeholder under it. A secret is typed invisibly, with its length beneath.
+fn draw_input(mut v: ui.View<Msg>, n: Node, input: Input, c: Ctx) {
+    let p = n.props
+    let id = n.id
+    let rev = input.rev
+    let w: ui.Sizing = if c.in_row { ui.Sizing.Fixed { pt: c.width } } else { ui.Sizing.Fill }
+    let height = ui.Sizing.Fixed { pt: 40.0 }
+    let ink = color(p.color) ?? ui.Color.from_rgb(INK, 1.0)
+    let shown = if input.secret { ui.Color.from_rgb(INK, 0.0) } else { ink }
+    let face = font(p)
+    v.col_ix(n.id, ui.Box { w, gap: 4.0 }) { mut v =>
+        v.stack("field", ui.Box { w: ui.Sizing.Fill, h: height }) { mut v =>
+            if input.value.len() == 0u64 {
+                let faint = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0x8a8a8au32, 1.0)), font: face })
+                v.col("hint", ui.Box { h: height, pad: ui.Insets.xy(11.0, 0.0), justify: ui.Justify.Center }) { mut v =>
+                    v.text_box("t", input.placeholder, ui.Sizing.Fill, ui.Sizing.Hug, faint)
+                }
+            }
+            let style = v.style(ui.Style {
+                color: .Some(shown), bg: .Some(ui.Color.from_rgb(0xffffffu32, 0.0)), font: face, radius: p.radius ?? 6.0, pad: ui.Insets.xy(10.0, 9.0)
+                border_w: p.border_width ?? 1.0, border: .Some(color(p.border_color) ?? ui.Color.from_rgb(0xd0d0d0u32, 1.0))
+            })
+            v.field("in${id}", input.placeholder, input.value, ui.FieldSpec { h: height, style }, { move text => Msg.Typed { id, rev, text } })
+            v.on_key(ui.KeyIn.Enter, ui.Mods {}, Msg.Submit { id })
+        }
+        if input.secret && input.value.len() > 0u64 {
+            let muted = v.style(ui.Style { color: .Some(ink), font: face })
+            v.text_box("length", "Hidden: ${characters(input.value)} characters", ui.Sizing.Fill, ui.Sizing.Hug, muted)
+        }
+    }
+}

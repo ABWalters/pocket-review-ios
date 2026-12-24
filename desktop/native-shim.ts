@@ -1,4 +1,5 @@
 import React from "react";
+import * as os from "qjs:os";
 
 export const View = "View";
 export const Text = "Text";
@@ -27,7 +28,10 @@ export const AssetRegistry = { getAssetByID: () => null };
 export const AppRegistry = { registerComponent: () => undefined };
 export const LogBox = { ignoreLogs: () => undefined };
 export const Platform = { OS: "linux", select: <T,>(value: { default?: T; web?: T; ios?: T; android?: T }): T | undefined => value.default };
-export const Linking = { openURL: () => undefined };
+// The system browser. Its output goes to stderr, as stdout carries the protocol.
+export const Linking = {
+  openURL: (url: string) => void os.exec(["xdg-open", url], { block: false, stdout: 2 }),
+};
 export const StyleSheet = { create: <T,>(styles: T): T => styles };
 export { useWindowDimensions } from "./window-size.ts";
 

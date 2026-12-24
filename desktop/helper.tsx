@@ -6,7 +6,8 @@ import { DefaultEventPriority } from "react-reconciler/constants";
 import { DesktopApp } from "./entry.tsx";
 import { receive, send as write } from "./quickjs/stdio.ts";
 import { resize } from "./window-size.ts";
-import { encoder, isTextLeaf, type Child, type Instance, type Props, type TextLeaf } from "./encode.ts";
+import { encoder, isTextLeaf } from "./encode.ts";
+import type { Child, Inputs, Instance, Props, TextLeaf } from "./encode.ts";
 
 type Container = { children: Instance[] };
 type HostConfig = Reconciler.HostConfig<
@@ -75,7 +76,10 @@ type SupportedHostConfig = Pick<
 
 let nextId = 1;
 const presses = new Map<number, () => void>();
-const encode = encoder(presses);
+const inputs: Inputs = { props: new Map(), typed: new Map(), revs: new Map() };
+const encode = encoder(presses, process.env.READTHROUGH_INPUTS ? inputs : undefined);
+// The field typed in since the last blur.
+let dirty: number | undefined;
 let updatePriority = DefaultEventPriority;
 const send = (payload: unknown) => write(JSON.stringify(payload));
 const host = {
@@ -183,13 +187,39 @@ const root = reconciler.createContainer(
 );
 reconciler.updateContainer(<DesktopApp />, root, null, () => undefined);
 
+type Handler = ((value?: string) => void) | undefined;
+
+// Each handler sees the screen as the one before it left it.
+function call(handler: unknown, value?: string): void {
+  (handler as Handler)?.(value);
+  reconciler.flushSyncWork();
+}
+
+// The hosts report no focus changes, so a field blurs when something else is pressed.
+function blur(): void {
+  if (dirty === undefined) return;
+  const props = inputs.props.get(dirty);
+  dirty = undefined;
+  call(props?.onBlur);
+}
+
 receive((line) => {
-  let event: { type?: string; id?: number; width?: number; height?: number };
+  let event: { type?: string; id?: number; text?: string; width?: number; height?: number };
   try {
     event = JSON.parse(line) as typeof event;
   } catch {
     return;
   }
-  if (event.type === "press" && typeof event.id === "number") presses.get(event.id)?.();
-  if (event.type === "resize" && event.width && event.height) resize(event.width, event.height);
+  const { type, id } = event;
+  if (type === "press" && typeof id === "number") {
+    blur();
+    presses.get(id)?.();
+  }
+  if (type === "change" && typeof id === "number" && typeof event.text === "string") {
+    dirty = id;
+    inputs.typed.set(id, event.text);
+    call(inputs.props.get(id)?.onChangeText, event.text);
+  }
+  if (type === "submit" && typeof id === "number") call(inputs.props.get(id)?.onSubmitEditing);
+  if (type === "resize" && event.width && event.height) resize(event.width, event.height);
 });

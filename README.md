@@ -87,10 +87,20 @@ npm run test:e2e     # browser tests against dist/, screenshots in test-results/
 
 ### Native proof of concept
 
-This source-only proof of concept runs the existing React screens in a native Linux window, using
-the app's offline demo data: the inbox, a pull request, its diff, and back to the inbox. The React
+This source-only proof of concept runs the existing React screens in a native Linux window: on the
+app's offline demo data, or, in the Blood window, on your own pull requests from GitHub. The React
 side ([`desktop/`](desktop)) sends a tree of rows, columns and text as JSON lines, and either of
-two hosts draws it. It does not provide sign-in, live GitHub access, settings or commenting.
+two hosts draws it. Only Blood has text fields, so only it can take a token.
+
+To read your own pull requests, open **Settings** (the gear), paste a
+[fine-grained read-only token](https://github.com/settings/personal-access-tokens/new) with Ctrl+V
+and press **Save**. The token is sent to `api.github.com` only, by the system's `curl` (which must
+be installed), with certificate verification. It is kept in the desktop keyring through
+`secret-tool`, or without a working keyring in `~/.config/readthrough/github-token`, readable by you
+alone. **Remove** deletes it. Settings and the repository filter are kept in the same directory.
+
+Not on the desktop: voice comments, images and video in descriptions, HTML artifacts (these are
+links or a notice), and posting anything to GitHub.
 
 | Host | Draws | Window system |
 | --- | --- | --- |

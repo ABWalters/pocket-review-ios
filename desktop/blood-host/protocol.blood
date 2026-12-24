@@ -23,8 +23,13 @@ pub struct Pin {
 @derive(std.Json)
 pub struct Icon { size: f32, width: f32, lines: Vec<Vec<f32>> }
 
+/// A text field. The text being typed is the host's, until `rev` rises.
+@derive(std.Json)
+pub struct Input { value: str, rev: u64, placeholder: str, secret: bool }
+
 @derive(std.Json)
 pub struct Props {
+    input: Option<Input>
     w: Option<f32>
     h: Option<f32>
     w_full: Option<bool>

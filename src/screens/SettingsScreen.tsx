@@ -11,7 +11,9 @@ import { Button, Field, IconButton, openUrl, type } from "../ui/common.tsx";
 import { c, gutter } from "../ui/theme.ts";
 
 const STORED =
-  Platform.OS === "web"
+  (Platform.OS as string) === "linux"
+    ? "Kept in the desktop keyring, or in a file only you can read, on this computer only."
+    : Platform.OS === "web"
     ? "Kept in this browser's local storage, unencrypted. Anyone with this browser profile, or any script on this site, can read it. Use a token with a short expiry."
     : "Kept in the iOS Keychain on this device only.";
 
@@ -39,12 +41,15 @@ export function SettingsScreen() {
       >
         <Button label="Create a token on GitHub ↗" kind="plain" onPress={() => openUrl("https://github.com/settings/personal-access-tokens/new")} style={{ alignSelf: "flex-start" }} />
       </Secret>
-      <Secret
-        name="openai-key"
-        title="OpenAI key, for voice comments"
-        set={app.openaiKey !== ""}
-        hint={`Optional. Audio and file names from the pull request are sent to api.openai.com only. ${STORED}`}
-      />
+      {/* The desktop has no voice comments. */}
+      {(Platform.OS as string) !== "linux" && (
+        <Secret
+          name="openai-key"
+          title="OpenAI key, for voice comments"
+          set={app.openaiKey !== ""}
+          hint={`Optional. Audio and file names from the pull request are sent to api.openai.com only. ${STORED}`}
+        />
+      )}
       <ListSetting
         title="Also list these repositories"
         hint="owner/name, separated by commas. Their open pull requests always show."

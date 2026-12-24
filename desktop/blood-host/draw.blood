@@ -2,8 +2,15 @@
 /// passed down, because text is wrapped here.
 namespace readthrough
 
-@derive(Copy)
-pub enum Msg { Press { id: u64 }, Pan { by: i64 }, Resized { width: f32, height: f32 }, Input, Quit }
+pub enum Msg {
+    Press { id: u64 }
+    Pan { by: i64 }
+    Resized { width: f32, height: f32 }
+    Input
+    Quit
+    Typed { id: u64, rev: u64, text: str }
+    Submit { id: u64 }
+}
 
 /// Where a node sits: the room it has, its parent's direction, and the sideways pan.
 @derive(Copy)
@@ -313,7 +320,9 @@ fn draw_icon(mut v: ui.View<Msg>, n: Node, icon: Icon) {
 }
 
 fn draw_plain(mut v: ui.View<Msg>, n: Node, c: Ctx) {
-    if n.props.icon is .Some(icon) {
+    if n.props.input is .Some(input) {
+        draw_input(mut v, n, input, c)
+    } else if n.props.icon is .Some(icon) {
         draw_icon(mut v, n, icon)
     } else if n.props.text is .Some(text) {
         draw_text(mut v, n, text, c)

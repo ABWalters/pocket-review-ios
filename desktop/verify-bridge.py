@@ -5,6 +5,7 @@ import json
 import selectors
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -50,7 +51,9 @@ def main():
     process = subprocess.Popen(
         [str(package / "qjs"), str(package / "helper.mjs")],
         cwd="/",
-        env={"PATH": "/usr/bin"},
+        # No saved token or keyring, so it stays on demo data.
+        env={"PATH": "/usr/bin", "XDG_CONFIG_HOME": tempfile.mkdtemp(),
+             "DBUS_SESSION_BUS_ADDRESS": "disabled:"},
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

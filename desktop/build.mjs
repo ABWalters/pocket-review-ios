@@ -23,6 +23,8 @@ const replacements = new Map([
   [join(project, "src/storage/kv"), join(desktop, "storage-shim.ts")],
   [join(project, "src/storage/secrets"), join(desktop, "secrets-shim.ts")],
   [join(project, "src/state/router"), join(desktop, "router-shim.ts")],
+  [join(project, "src/ui/AssetMedia"), join(desktop, "media-shim.tsx")],
+  [join(project, "src/ui/HtmlFrame"), join(desktop, "media-shim.tsx")],
   ["react-native-svg", join(desktop, "svg-shim.tsx")],
   ...["react-native-reanimated", "react-native-gesture-handler", "react-native-worklets"]
     .map((name) => [name, join(desktop, "gesture-shim.tsx")]),
