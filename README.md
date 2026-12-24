@@ -129,7 +129,7 @@ Needs [Blood](https://github.com/anomalyco/blood) v0.0.19, Clang 19+, the librar
 ```sh
 npm ci
 out=~/.cache/readthrough-blood   # a new directory
-WGPU_NATIVE=/path/to/wgpu-native READTHROUGH_HOST=blood READTHROUGH_OUT="$out" npm run desktop:build
+WGPU_NATIVE=/path/to/wgpu-native READTHROUGH_HOST=blood READTHROUGH_OUT="$out" node desktop/build.mjs
 node desktop/blood-launch.mjs "$out"
 desktop/build-blood.sh "$out" test   # headless behaviour tests; needs WGPU_NATIVE
 ```
