@@ -11,12 +11,32 @@ const pulls = Array.from({ length: 45 }, (_, i) => ({
   repository: { nameWithOwner: "o/r" },
 })).reverse();
 
+// Pull request 144, by the REST paths the app reads.
+function pullPart(path, state) {
+  state.paths.push(path);
+  if (path.endsWith("/pulls/144")) {
+    return {
+      number: 144, title: "Change number 144", html_url: "", body: "Saved body.", labels: [],
+      created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", user: { login: "octo" },
+      draft: false, head: { sha: "abc1234", ref: "topic" }, base: { sha: "def5678", ref: "main" },
+    };
+  }
+  if (path.endsWith("/files")) {
+    return [{ filename: "a.ts", status: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n+saved line" }];
+  }
+  if (path.endsWith("/check-runs")) return { check_runs: [] };
+  if (path.endsWith("/status")) return { statuses: [] };
+  return [];
+}
+
 // Answers the app's searches: everything is "yours", nothing awaits your review.
 async function github(page, state) {
   await page.route("https://api.github.com/**", async (route) => {
     const request = route.request();
     if (state.down) return route.fulfill({ status: 500, body: "" });
     const url = new URL(request.url());
+    if (url.pathname.startsWith("/repos/o/r/")) return route.fulfill({ json: pullPart(url.pathname, state) });
+    if (url.pathname === "/user") return route.fulfill({ json: { login: "octo" } });
     if (url.pathname === "/search/issues") {
       const total = url.searchParams.get("q").includes("author:@me") ? pulls.length : 0;
       return route.fulfill({ json: { total_count: total, items: [] } });
@@ -40,7 +60,7 @@ async function github(page, state) {
 }
 
 test("shows the saved list at once, keeps it when a refresh fails, and clears it", async ({ page }) => {
-  const state = { down: false, delay: 0, sizes: [] };
+  const state = { down: false, delay: 0, sizes: [], paths: [] };
   await github(page, state);
   await page.addInitScript((token) => {
     if (sessionStorage.getItem("seeded")) return;
@@ -77,4 +97,22 @@ test("shows the saved list at once, keeps it when a refresh fails, and clears it
   await expect
     .poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("cache:"))))
     .toEqual([]);
+});
+
+test("opens a saved pull request at once and downloads its diff only once", async ({ page }) => {
+  const state = { down: false, delay: 0, sizes: [], paths: [] };
+  await github(page, state);
+  await page.addInitScript((token) => localStorage.setItem("pocket-review:secret:github-token", token), TOKEN);
+  await page.goto("/#/pr/o~r~144/changes");
+  await expect(page.getByText("saved line")).toBeVisible();
+  state.paths = [];
+  await page.reload();
+  await expect(page.getByText("saved line")).toBeVisible({ timeout: 1500 });
+  await expect.poll(() => state.paths.some((path) => path.endsWith("/reviews"))).toBe(true);
+  expect(state.paths.filter((path) => path.endsWith("/files"))).toEqual([]);
+
+  state.down = true;
+  await page.reload();
+  await expect(page.getByText(/Could not refresh, showing the saved copy/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("saved line")).toBeVisible();
 });

@@ -7,11 +7,13 @@ import {
 import {
   toPullRequestId,
   type CheckRun,
+  type CommitInfo,
+  type PullFile,
   type PullRequestRef,
   type PullRequestSummary,
 } from "../domain/pull-request.ts";
 import { checkStateOf } from "../domain/review-status.ts";
-import type { GhArtifact, GhCheckRun, GhSearchItem, GhStatus } from "./schema.ts";
+import type { GhArtifact, GhCheckRun, GhCommit, GhPullFile, GhSearchItem, GhStatus } from "./schema.ts";
 
 export function summaryOf(item: GhSearchItem): PullRequestSummary {
   const repo = item.repository_url.split("/").slice(-2).join("/");
@@ -32,6 +34,24 @@ function secondsBetween(start: string | null, end: string | null): number | null
   }
   const seconds = (Date.parse(end) - Date.parse(start)) / 1000;
   return Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : null;
+}
+
+export function fileOf(file: GhPullFile): PullFile {
+  return {
+    path: file.filename,
+    status: file.status,
+    additions: file.additions,
+    deletions: file.deletions,
+    patch: file.patch ?? null,
+  };
+}
+
+export function commitInfoOf(commit: GhCommit): CommitInfo {
+  return {
+    sha: commit.sha,
+    subject: (commit.commit.message.split("\n")[0] ?? "").trim(),
+    author: commit.author?.login ?? commit.commit.author?.name ?? "unknown",
+  };
 }
 
 export function checkOfRun(run: GhCheckRun): CheckRun {

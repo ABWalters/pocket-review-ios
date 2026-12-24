@@ -29,6 +29,8 @@ export interface CacheLimits {
   readonly size: number;
   // How many entries whose key starts with a prefix are kept.
   readonly counts: Readonly<Record<string, number>>;
+  // Key prefixes that are removed first when room runs out.
+  readonly first?: readonly string[];
 }
 
 // Tells tokens apart without saving them. A token is long and random, so this short hash cannot be
@@ -82,15 +84,23 @@ export function openCache(store: KeyValue, owner: string, limits: CacheLimits): 
     index.entries = index.entries.filter((entry) => entry.key !== key);
   };
 
-  const trim = (index: Index) => {
+  // The entry to give up for `key`: the least recently used, large kinds first.
+  const victim = (index: Index, key: string) => {
+    const others = index.entries.filter((entry) => entry.key !== key);
+    const large = others.find((entry) => limits.first?.some((prefix) => entry.key.startsWith(prefix)));
+    return (large ?? others[0] ?? index.entries[0]!).key;
+  };
+
+  const trim = (index: Index, written: string) => {
     for (const [prefix, most] of Object.entries(limits.counts)) {
       const group = index.entries.filter((entry) => entry.key.startsWith(prefix));
       for (const { key } of group.slice(0, Math.max(0, group.length - most))) drop(index, key);
     }
     let size = index.entries.reduce((sum, entry) => sum + entry.size, 0);
     while (size > limits.size && index.entries.length > 0) {
-      size -= index.entries[0]!.size;
-      drop(index, index.entries[0]!.key);
+      const key = victim(index, written);
+      size -= index.entries.find((entry) => entry.key === key)!.size;
+      drop(index, key);
     }
   };
 
@@ -121,14 +131,14 @@ export function openCache(store: KeyValue, owner: string, limits: CacheLimits): 
         drop(index, key);
         if (text.length <= limits.size) {
           index.entries.push({ key, size: text.length });
-          trim(index);
+          trim(index, key);
           // The device may hold less than the limit: make room, oldest first.
           while (index.entries.some((entry) => entry.key === key)) {
             try {
               store.set(slot(key), text);
               break;
             } catch {
-              drop(index, index.entries[0]!.key);
+              drop(index, victim(index, key));
             }
           }
         }

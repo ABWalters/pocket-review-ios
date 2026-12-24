@@ -69,6 +69,8 @@ export interface PullRequest extends PullRequestSummary {
   readonly headSha: string;
   readonly headRef: string;
   readonly baseRef: string;
+  // The base commit the patches were made against. Not set in the demo.
+  readonly baseSha?: string;
   readonly draft: boolean;
   // The description as GitHub gives it. Null when the author left it empty.
   readonly body: string | null;

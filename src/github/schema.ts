@@ -23,7 +23,7 @@ export interface GhPull {
   readonly body: string | null;
   readonly labels: readonly { readonly name: string }[];
   readonly head: { readonly sha: string; readonly ref: string };
-  readonly base: { readonly ref: string };
+  readonly base: { readonly sha: string; readonly ref: string };
 }
 
 export interface GhCheckRun {

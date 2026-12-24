@@ -7,39 +7,34 @@ import type { PullRequest, PullRequestSummary } from "../domain/pull-request.ts"
 import { parseSearch } from "../domain/pull-search.ts";
 import { isRateLimited, RATE_LIMIT_PAUSE_MS, shouldRefresh } from "../domain/refresh.ts";
 import { useAppActive } from "../state/app-active";
-import { useApp } from "../state/app.tsx";
+import { useApp, useKeep } from "../state/app.tsx";
 import {
   loadedValue,
   pauseReloads,
   reloadsPausedUntil,
   useResource,
   useStoredCount,
-  type Keep,
 } from "../state/resource.ts";
 import { useScreenFocus } from "../state/screen-focus";
 
 export function useInbox(selected: readonly string[], query: string) {
   const app = useApp();
-  const keep = <T,>(key: string): Keep<T> | undefined => {
-    const { cache } = app;
-    return cache
-      ? { read: () => cache.read<T>(key), write: (value, at) => cache.write(key, value, at) }
-      : undefined;
-  };
   const extra = app.extraRepos.join();
   const listKey = `page:${extra}|${[...selected].sort().join()}`;
+  const keptList = useKeep<PullList>(listKey);
+  const keptAll = useKeep<PullRequestSummary[]>(`all:${extra}`);
   // A refresh reads as many rows as are shown, so the list updates in place.
   const list = useResource<PullList>(
     app.source,
     listKey,
     (held) => app.source.listPulls(app.extraRepos, selected, held?.items.length ?? PAGE_SIZE),
-    keep(listKey),
+    keptList,
   );
   const all = useResource<PullRequestSummary[]>(
     app.source,
     `all:${extra}`,
     () => app.source.listAllPulls(app.extraRepos),
-    keep(`all:${extra}`),
+    keptAll,
     // The rows come first.
     list.data !== undefined || list.error !== null,
   );

@@ -1,6 +1,6 @@
 // The reading state of one pull request: viewed marks, collapsed cards, previews, the selection,
 // filters. It lives as long as the pull request is open.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { collapsedAfter, type CollapseMode } from "../../domain/collapse.ts";
 import { NO_FILTERS, visibleFiles, type FilterState, type Order, type Shape } from "../../domain/files-panel.ts";
 import type { Draft, DraftKind } from "../../domain/draft.ts";
@@ -65,6 +65,15 @@ export function useReview(pull: PullRequest) {
   const [filters, setFilters] = useState<FilterState>(NO_FILTERS);
   const [order, setOrder] = useState<Order>("reading");
   const [shape, setShape] = useState<Shape>("list");
+
+  // A refresh can bring new commits under an open composer. Close it and keep the text, so the
+  // reader looks at the lines again before adding the comment.
+  const head = useRef(pull.headSha);
+  useEffect(() => {
+    if (head.current === pull.headSha) return;
+    head.current = pull.headSha;
+    setSelection(null);
+  }, [pull.headSha]);
 
   const drafts: Draft[] = useMemo(
     () => app.notes.list(pull.id, pull.headSha),

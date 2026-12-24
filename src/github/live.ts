@@ -23,6 +23,8 @@ import {
   artifactType,
   checkOfRun,
   checkOfStatus,
+  commitInfoOf,
+  fileOf,
   type ArtifactPolicy,
 } from "./summaries.ts";
 
@@ -184,12 +186,16 @@ export function createLiveGitHub(
       return [...list.items];
     },
 
-    async getPull(ref) {
+    async getPull(ref, held) {
       const base = `${repoPath(ref)}/pulls/${ref.number}`;
       const pull = await get<GhPull>(base);
+      const same = held?.headSha === pull.head.sha && held.baseSha === pull.base.sha;
       const [files, commits, reviews, checks] = await Promise.all([
-        paged<GhPullFile>(`${base}/files`, 30),
-        paged<GhCommit>(`${base}/commits`, 3),
+        same ? held.files : paged<GhPullFile>(`${base}/files`, 30).then((all) => all.map(fileOf)),
+        // GitHub lists commits oldest first; the app shows newest first.
+        same
+          ? held.commits
+          : paged<GhCommit>(`${base}/commits`, 3).then((all) => all.reverse().map(commitInfoOf)),
         paged<GhReview>(`${base}/reviews`, 5),
         checksOf(ref, pull.head.sha),
       ]);
@@ -208,24 +214,14 @@ export function createLiveGitHub(
         headSha: pull.head.sha,
         headRef: pull.head.ref,
         baseRef: pull.base.ref,
+        baseSha: pull.base.sha,
         reviewState: reviewStateOf(
           reviews.map((review) => ({ user: review.user?.login ?? "", state: review.state })),
         ),
         checks: checks ?? [],
         checksUnavailable: checks === null,
-        // GitHub lists commits oldest first; the app shows newest first.
-        commits: commits.reverse().map((commit) => ({
-          sha: commit.sha,
-          subject: (commit.commit.message.split("\n")[0] ?? "").trim(),
-          author: commit.author?.login ?? commit.commit.author?.name ?? "unknown",
-        })),
-        files: files.map((file) => ({
-          path: file.filename,
-          status: file.status,
-          additions: file.additions,
-          deletions: file.deletions,
-          patch: file.patch ?? null,
-        })),
+        commits,
+        files,
       };
       return result;
     },

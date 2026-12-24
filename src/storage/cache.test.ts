@@ -60,3 +60,11 @@ test("keeps the most recently used, within the count, the size and the device's 
     expect(bounded.read("two")).toBeDefined();
   }
 });
+
+test("gives up pull request pages before the list", () => {
+  const cache = openCache(memory(), "a", { size: 450, counts: {}, first: ["pull:"] });
+  cache.write("page:", "x".repeat(150), 0);
+  cache.write("pull:1", "y".repeat(150), 0);
+  cache.write("pull:2", "z".repeat(150), 0);
+  expect(["page:", "pull:1", "pull:2"].map((key) => !!cache.read(key))).toEqual([true, false, true]);
+});
