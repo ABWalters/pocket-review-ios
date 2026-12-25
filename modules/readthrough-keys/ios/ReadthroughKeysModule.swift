@@ -98,7 +98,7 @@ struct KeyCommandSpec: Record {
 
   private func keyInput() -> String? {
     switch input {
-    case "return": return UIKeyCommand.inputCarriageReturn
+    case "return": return "\r"
     case "escape": return UIKeyCommand.inputEscape
     case "space": return " "
     case "tab": return "\t"
