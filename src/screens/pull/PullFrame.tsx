@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { View, type ViewStyle } from "react-native";
 import { type Place, type Plan } from "../../ui/layout.ts";
 import { shadow } from "../../ui/shadow.ts";
+import { Live } from "../../ui/live.tsx";
 import { c } from "../../ui/theme.ts";
 
 export interface Edge {
@@ -24,6 +25,7 @@ export function PullFrame({
   comments,
   chrome,
   floats,
+  live,
 }: {
   plan: Plan;
   // Where a laid-over panel starts: below the phone's top row, or at the body's top on a desk.
@@ -35,14 +37,16 @@ export function PullFrame({
   comments: ReactNode;
   chrome: ReactNode;
   floats: ReactNode;
+  // Whether the page and the comments are on show; a hidden one stops a recording.
+  live: { page: boolean; comments: boolean };
 }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {top}
       <View style={{ flex: 1, flexDirection: "row", minHeight: 0, paddingLeft: edge.left, paddingRight: edge.right, paddingBottom: edge.bottom }}>
         <Panel place={plan.files} coverTop={coverTop}>{files}</Panel>
-        <View style={{ flex: 1, minWidth: 0 }}>{page}</View>
-        <Panel place={plan.comments} coverTop={coverTop}>{comments}</Panel>
+        <View style={{ flex: 1, minWidth: 0 }}><Live on={live.page}>{page}</Live></View>
+        <Panel place={plan.comments} coverTop={coverTop}><Live on={live.comments}>{comments}</Live></Panel>
       </View>
       {chrome}
       {floats}

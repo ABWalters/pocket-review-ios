@@ -32,8 +32,9 @@ export function useArticle(
   const hunks = useRef(new Map<string, ViewRef>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { width, height } = useWindowDimensions();
-  // The file the reader was in at the last measurement, to return to after a resize.
-  const lastPath = useRef("");
+  // The spot the reader was at in the last measurement: a file, and how far into it the reader was
+  // (negative above its header). A resize returns to that spot, not to the top of the file.
+  const lastSpot = useRef<{ path: string; past: number } | null>(null);
   const [mounted, setMounted] = useState<ReadonlySet<string>>(new Set());
   const [position, setPosition] = useState<Position>({ pinned: "", path: "", hunk: -1, hunks: 0 });
   const latest = useRef({ files, collapsed, topInset });
@@ -74,7 +75,7 @@ export function useArticle(
       hunk: currentHunk(found, inset + 16),
       hunks: found.length,
     };
-    lastPath.current = next.path;
+    lastSpot.current = { path: next.path, past: at >= 0 && top !== null && top !== undefined ? inset - top : -8 };
     setPosition((current) =>
       current.pinned === next.pinned && current.path === next.path && current.hunk === next.hunk && current.hunks === next.hunks
         ? current
@@ -101,15 +102,15 @@ export function useArticle(
   };
 
   // A rotation or a window resize reflows the article, so the same offset is a different place.
-  // Return to the header of the file the reader was in, then measure again. The first run has
-  // no file yet and only measures.
+  // Return to the spot the reader was at, then measure again. The first run has no spot yet and
+  // only measures.
   useEffect(() => {
-    const path = lastPath.current;
-    if (!path) {
+    const spot = lastSpot.current;
+    if (!spot) {
       schedule();
       return;
     }
-    void toFile(path, false).then(schedule);
+    void toFile(spot.path, false, spot.past).then(schedule);
   }, [width, height]);
 
   return {

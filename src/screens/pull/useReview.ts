@@ -12,6 +12,7 @@ import type { SelectedLineRange } from "../../domain/range.ts";
 import { tapSpan } from "../../domain/selection.ts";
 import { buildPrompt } from "../../domain/transcribe-prompt.ts";
 import { isViewed, withMark, type Marks } from "../../domain/viewed.ts";
+import { voiceHeld } from "../../ui/voiceLock.ts";
 import { useApp } from "../../state/app.tsx";
 import { kv } from "../../storage/kv";
 import { confirmDiscard } from "../../platform/dialog";
@@ -99,6 +100,8 @@ export function useReview(pull: PullRequest) {
   const fold = (path: string, value: boolean) => setFolded((all) => ({ ...all, [path]: value }));
 
   const setViewed = (path: string, on: boolean) => {
+    // A recording's comment stays where it is until it is stopped or discarded.
+    if (voiceHeld()) return;
     const file = files.find((item) => item.path === path);
     if (!file) return;
     const next = withMark(marks, path, file.patch, on);
@@ -205,6 +208,7 @@ export function useReview(pull: PullRequest) {
       setPreviews((all) => ({ ...all, [path]: !all[path] }));
     },
     showDiff: (path: string, range: { start: number; end: number }) => {
+      if (voiceHeld()) return;
       setPreviews((all) => ({ ...all, [path]: false }));
       open(path, { ...range, side: "additions", endSide: "additions" });
     },

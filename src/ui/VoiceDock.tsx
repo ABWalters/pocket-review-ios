@@ -6,11 +6,15 @@ import { clockText } from "../domain/voice.ts";
 import { MAX_AUDIO_SECONDS } from "../domain/transcribe.ts";
 import { ACTION_LABEL, voiceErrorCopy, type VoiceAction } from "../domain/voice-copy.ts";
 import { Button, IconButton, type } from "./common.tsx";
+import { useLayout } from "./useLayout.ts";
 import { c } from "./theme.ts";
 import type { useVoiceNote } from "./useVoiceNote.ts";
 
 export function VoiceDock({ voice }: { voice: ReturnType<typeof useVoiceNote> }) {
   const { state } = voice;
+  // A keyboard in landscape leaves little height, so the dock is tighter there.
+  const { short } = useLayout();
+  const size = short ? 48 : 64;
   if (state.phase === "idle") return null;
   const error = state.error ? voiceErrorCopy(state.error, state.seconds, state.canRetry) : null;
   const act: Record<VoiceAction, () => void> = {
@@ -23,7 +27,7 @@ export function VoiceDock({ voice }: { voice: ReturnType<typeof useVoiceNote> })
       <View
         role="region"
         aria-label="Recording a voice comment"
-        style={{ width: "100%", gap: 10, padding: 10, borderRadius: 6, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg }}
+        style={{ width: "100%", gap: short ? 6 : 10, padding: short ? 8 : 10, borderRadius: 6, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg }}
       >
         {state.phase === "recording" && (
           <>
@@ -43,12 +47,15 @@ export function VoiceDock({ voice }: { voice: ReturnType<typeof useVoiceNote> })
                 accessibilityRole="button"
                 accessibilityLabel="Stop and transcribe"
                 onPress={voice.stop}
-                style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.btn, alignItems: "center", justifyContent: "center" }}
+                style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.btn, alignItems: "center", justifyContent: "center" }}
               >
                 <Square size={20} color={c.btnText} fill={c.btnText} />
               </Pressable>
             </View>
-            <Text style={type.small}>Audio goes from this device to OpenAI to become text. It is not kept.</Text>
+            <Text style={type.small}>
+              Audio goes from this device to OpenAI to become text. It is not kept. Stop or discard it
+              before you open another comment.
+            </Text>
           </>
         )}
         {state.phase === "transcribing" && (
