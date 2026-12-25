@@ -33,7 +33,12 @@ public class ReadthroughKeysModule: Module {
     guard let root = rootViewController() else { return }
     let cls: AnyClass = type(of: root)
 
-    let list: @convention(block) (AnyObject) -> NSArray = { _ in NSArray(array: commands) }
+    // While a text field has focus, offer no commands: UIKit would otherwise take a bare letter
+    // from the field and give it to the command.
+    let list: @convention(block) (AnyObject) -> NSArray = { _ in
+      guard let window = keyWindow(), !isEditingText(window) else { return NSArray() }
+      return NSArray(array: commands)
+    }
     _ = class_replaceMethod(cls, #selector(getter: UIResponder.keyCommands), imp_implementationWithBlock(list), "@@:")
 
     let press: @convention(block) (AnyObject, UIKeyCommand) -> Void = { _, command in
@@ -43,10 +48,19 @@ public class ReadthroughKeysModule: Module {
     _ = class_replaceMethod(cls, pressSelector, imp_implementationWithBlock(press), "v@:@")
   }
 
-  private static func rootViewController() -> UIViewController? {
+  private static func keyWindow() -> UIWindow? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    let window = scenes.flatMap { $0.windows }.first { $0.isKeyWindow }
-    return window?.rootViewController
+    return scenes.flatMap { $0.windows }.first { $0.isKeyWindow }
+  }
+
+  private static func rootViewController() -> UIViewController? {
+    keyWindow()?.rootViewController
+  }
+
+  // True when a text input inside the view tree is the first responder.
+  private static func isEditingText(_ view: UIView) -> Bool {
+    if view.isFirstResponder && view is UITextInput { return true }
+    return view.subviews.contains { isEditingText($0) }
   }
 }
 
