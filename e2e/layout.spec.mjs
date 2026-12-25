@@ -2,6 +2,12 @@
 // Screenshots go to test-results/shots.
 import { test, expect } from "@playwright/test";
 
+// Chromium's fake microphone, so a recording really starts (not the "microphone is blocked" error).
+test.use({
+  permissions: ["microphone"],
+  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+});
+
 const CHANGES = "/#/pr/acme~widgets~12/changes";
 const NOTES = "/#/pr/acme~widgets~12/notes";
 const shot = async (page, name) => {
@@ -12,9 +18,21 @@ const fits = async (page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => innerWidth),
   );
+// Lets React apply a turn or a resize before the next key press or tap reads the layout.
+const settle = (page) =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 const line = (page, side, number) => page.getByTestId(`line-src/retry.ts-${side}-${number}`);
 const filesButton = (page) => page.getByRole("button", { name: "Open src/retry.ts" });
 const commentsSwitch = (page) => page.getByRole("button", { name: /^Comments \d/ });
+
+// Saves a made-up OpenAI key, so the dictate button is on; the request itself is never sent here.
+const withKey = async (page) => {
+  await page.goto("/#/settings");
+  const key = "OpenAI key, for voice comments";
+  await page.getByRole("textbox", { name: key }).fill("made-up-key");
+  await page.getByRole("button", { name: `Save ${key}` }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+};
 
 let errors = [];
 test.beforeEach(async ({ page }) => {
@@ -91,7 +109,6 @@ test("turning the device keeps the page, the draft and the recording", async ({ 
     posted += 1;
     return route.fulfill({ json: { text: "Cap the delay." }, headers: { "access-control-allow-origin": "*" } });
   });
-  await page.context().grantPermissions(["microphone"]);
   await page.setViewportSize({ width: 744, height: 1133 });
   await page.goto("/#/settings");
   const key = "OpenAI key, for voice comments";
@@ -114,6 +131,7 @@ test("turning the device keeps the page, the draft and the recording", async ({ 
   await expect(recording).toBeVisible();
   await page.setViewportSize({ width: 744, height: 1133 });
   await expect(recording).toBeVisible();
+  await page.getByRole("button", { name: "Discard recording" }).click();
   await expect(page.getByRole("textbox", { name: "Comment text" })).toHaveValue("Half written.");
   expect(await page.evaluate(() => document.querySelector('[data-testid="composer"]').dataset.kept)).toBe("yes");
   expect(errors).toEqual([]);
@@ -166,6 +184,7 @@ test("keys move between hunks and open the panels, with no mouse", async ({ page
   await page.keyboard.press("f");
   await expect(filesButton(page)).toBeVisible();
   await page.setViewportSize({ width: 744, height: 1133 });
+  await settle(page);
   await page.keyboard.press("Escape");
   await expect(filesButton(page)).toBeHidden();
   await page.keyboard.press("f");
@@ -191,9 +210,95 @@ test("a comments address stays open through a turn below 900 points", async ({ p
   await page.goto(NOTES);
   await expect(page.getByRole("button", { name: "Add general comment" })).toBeVisible();
   await page.setViewportSize({ width: 744, height: 1133 });
-  // The panel's state follows the turn a render later; let it settle before reading it.
-  await page.waitForTimeout(400);
+  await settle(page);
   await expect(page.getByRole("button", { name: "Add general comment" })).toBeVisible();
   await expect(page).toHaveURL(/\/notes$/);
+  expect(errors).toEqual([]);
+});
+
+// A recording belongs to its comment. Tapping another line must not close that comment and throw
+// the audio away; the line waits until the recording is stopped or discarded.
+test("a recording keeps its comment: another line waits until it is discarded", async ({ page }) => {
+  await page.setViewportSize({ width: 1133, height: 744 });
+  await withKey(page);
+  await page.goto(CHANGES);
+  await line(page, "additions", 25).click();
+  const box = page.getByRole("textbox", { name: "Comment text" });
+  await box.fill("Keep this line.");
+  await page.getByRole("button", { name: "Dictate a comment" }).click();
+  const recording = page.getByRole("region", { name: "Recording a voice comment" });
+  await expect(page.getByRole("button", { name: "Stop and transcribe" })).toBeVisible();
+  await line(page, "additions", 2).click();
+  await expect(recording).toBeVisible();
+  await page.getByRole("button", { name: "Discard recording" }).click();
+  await expect(recording).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Comment text" })).toHaveValue("Keep this line.");
+  expect(errors).toEqual([]);
+});
+
+// The recorder takes the form's place on a tablet, so it must fit a keyboard's height in landscape.
+test("a recording fits in landscape with the keyboard up", async ({ page }) => {
+  await page.setViewportSize({ width: 1133, height: 344 });
+  await withKey(page);
+  await page.goto(CHANGES);
+  await line(page, "additions", 25).click();
+  await page.getByRole("button", { name: "Dictate a comment" }).click();
+  const recording = page.getByRole("region", { name: "Recording a voice comment" });
+  await expect(page.getByRole("button", { name: "Stop and transcribe" })).toBeVisible();
+  await expect
+    .poll(async () => (await recording.boundingBox()).y + (await recording.boundingBox()).height)
+    .toBeLessThanOrEqual(344);
+  expect((await recording.boundingBox()).y).toBeGreaterThanOrEqual(0);
+  await page.getByRole("button", { name: "Discard recording" }).click();
+  expect(errors).toEqual([]);
+});
+
+// A height-only change does not reflow the article, so the reader stays exactly where they were.
+test("a height change keeps the scroll position", async ({ page }) => {
+  await page.setViewportSize({ width: 744, height: 1133 });
+  await page.goto(CHANGES);
+  await expect(line(page, "additions", 2)).toBeVisible();
+  const scroll = page.getByTestId("pull-scroll");
+  // A real wheel scroll, so the article hears about the new offset as a reader's would.
+  await scroll.hover();
+  await page.mouse.wheel(0, 420);
+  await page.waitForTimeout(400);
+  const before = await scroll.evaluate((node) => node.scrollTop);
+  await page.setViewportSize({ width: 744, height: 980 });
+  await settle(page);
+  await page.waitForTimeout(300);
+  const after = await scroll.evaluate((node) => node.scrollTop);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(4);
+  expect(errors).toEqual([]);
+});
+
+// On a phone the recorder is a sheet over the form, which stays underneath.
+test("on a phone the recorder is a sheet over the comment form", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await withKey(page);
+  await page.goto(NOTES);
+  await page.getByRole("button", { name: "Add general comment" }).click();
+  await page.getByRole("textbox", { name: "Comment text" }).fill("Under the sheet.");
+  await page.getByRole("button", { name: "Dictate a comment" }).click();
+  await expect(page.getByRole("button", { name: "Stop and transcribe" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Comment text" })).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+// The microphone is for the comment on screen. Showing the files leaves the comments, so the
+// recording stops and its audio becomes text in that comment's draft instead of running on.
+test("a recording stops when its comments leave the screen", async ({ page }) => {
+  await page.route("https://api.openai.com/**", (route) =>
+    route.fulfill({ json: { text: "Heard." }, headers: { "access-control-allow-origin": "*" } }),
+  );
+  await page.setViewportSize({ width: 1133, height: 744 });
+  await withKey(page);
+  await page.goto(NOTES);
+  await page.getByRole("button", { name: "Add general comment" }).click();
+  await page.getByRole("button", { name: "Dictate a comment" }).click();
+  await expect(page.getByRole("button", { name: "Stop and transcribe" })).toBeVisible();
+  await page.getByRole("button", { name: /^Files \d/ }).click();
+  await expect(page.getByRole("button", { name: "Stop and transcribe" })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Comments \d/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

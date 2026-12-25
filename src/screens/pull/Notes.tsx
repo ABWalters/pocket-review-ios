@@ -1,7 +1,7 @@
 // Every comment in reading order, the text they become, and Copy. One structure on every shape: a
 // phone shows the heading and puts Copy in the list, a panel leaves the heading out and keeps Copy
 // at the foot. The composer sits at the same place in both, so a draft survives a change of shape.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locationOf, type Draft } from "../../domain/draft.ts";
@@ -18,7 +18,20 @@ import type { Review } from "./useReview.ts";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-export function Notes({ review, composing, onOpen, phone = false }: { review: Review; composing: boolean; onOpen: (note: Draft) => void; phone?: boolean }) {
+export function Notes({
+  review,
+  composing,
+  onOpen,
+  phone = false,
+  header = null,
+}: {
+  review: Review;
+  composing: boolean;
+  onOpen: (note: Draft) => void;
+  phone?: boolean;
+  // The pull request's title and loading notice, which a phone shows above its comments.
+  header?: ReactNode;
+}) {
   const app = useApp();
   const insets = useSafeAreaInsets();
   const { pull, drafts } = review;
@@ -106,8 +119,9 @@ export function Notes({ review, composing, onOpen, phone = false }: { review: Re
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={phone ? { padding: gutter, paddingBottom: insets.bottom + 24 } : { padding: 12 }}
+        contentContainerStyle={phone ? { padding: gutter, paddingBottom: insets.bottom + 24, gap: 16 } : { padding: 12 }}
       >
+        {header}
         {body}
       </ScrollView>
       {!phone && notes.length > 0 && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: c.line }}>{copyButton}</View>}

@@ -19,6 +19,7 @@ import { panelPlan, type Side } from "../../ui/layout.ts";
 import { useLayout } from "../../ui/useLayout.ts";
 import { c, gutter } from "../../ui/theme.ts";
 import { useShortcuts } from "../../platform/shortcuts";
+import { voiceHeld } from "../../ui/voiceLock.ts";
 import { ArtifactReader } from "./ArtifactReader.tsx";
 import { Artifacts } from "./Artifacts.tsx";
 import { BottomPill } from "./BottomPill.tsx";
@@ -108,8 +109,13 @@ function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRe
     if (view === "notes") navigate(pullHref(pull.id, main.current));
   };
   // A desk starts with its panel open, and a slide-over with it closed. Crossing between the two
-  // sets that default again, but the comments' own address keeps them open either way.
-  useEffect(() => setOpen(desk || view === "notes"), [desk]);
+  // sets that default again, but the comments' own address keeps them open either way. It is set
+  // during render, so the default is in place before the next tap or key press.
+  const [seenDesk, setSeenDesk] = useState(desk);
+  if (seenDesk !== desk) {
+    setSeenDesk(desk);
+    setOpen(desk || view === "notes");
+  }
   useEffect(() => {
     if (view === "notes") {
       setSide("comments");
@@ -200,6 +206,8 @@ function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRe
   const reading = shownView === "artifacts" && view === "artifacts" && artifact !== null;
 
   const openFile = (path: string) => {
+    // A recording's comment stays where it is until it is stopped or discarded.
+    if (voiceHeld()) return;
     // A filter that hides the file would leave nothing to scroll to.
     if (!review.shown.some((file) => file.path === path)) review.setFilters(NO_FILTERS);
     review.fold(path, false);
@@ -268,8 +276,15 @@ function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRe
   const sheets = sheet === "view" && <ViewSheet onClose={() => setSheet(null)} />;
 
   // The tabs sit in the frame, and the frame sits in the tabs, so a swipe anywhere turns them.
+  // A recording stops when its comment's screen is hidden: the page is hidden on a phone's
+  // comments, and the comments are hidden when a desk shows the files.
+  const live = {
+    page: !phone || view === "changes",
+    comments: phone ? view === "notes" : wide || (showOpen && side === "comments"),
+  };
   const frame = (tabs: ReactNode) => (
     <PullFrame
+      live={live}
       plan={plan}
       coverTop={coverTop}
       edge={desk ? { left: insets.left, right: insets.right, bottom: insets.bottom } : { left: 0, right: 0, bottom: 0 }}
@@ -318,7 +333,20 @@ function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRe
               <Eyebrow>Comments {review.drafts.length}</Eyebrow>
             </View>
           )}
-          <Notes review={review} composing={compose && view === "notes"} phone={phone} onOpen={(note) => openFile(note.path)} />
+          <Notes
+            review={review}
+            composing={compose && view === "notes"}
+            phone={phone}
+            onOpen={(note) => openFile(note.path)}
+            header={
+              phone ? (
+                <>
+                  <ArticleHead review={review} />
+                  <Freshness loading={state.loading} error={state.error} />
+                </>
+              ) : null
+            }
+          />
         </>
       }
       chrome={
