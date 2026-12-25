@@ -60,7 +60,7 @@ export function BottomPill({
   const heldHigh = heldDraft ? Math.max(heldDraft.range.start, heldDraft.range.end) : 0;
 
   return (
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 12, right: 12, bottom: insets.bottom + 12, alignItems: "flex-end", gap: 8, width: "auto" }}>
+    <View pointerEvents="box-none" style={{ position: "absolute", left: insets.left + 12, right: insets.right + 12, bottom: insets.bottom + 12, alignItems: "flex-end", gap: 8, width: "auto" }}>
       {copy === "copied" && (
         <Text role="status" style={[type.small, { backgroundColor: c.btn, color: c.btnText, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }]}>
           {copiedTip(notes)}

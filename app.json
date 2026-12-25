@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "dev.readthrough.app",
       "buildNumber": "1",
-      "supportsTablet": false,
+      "supportsTablet": true,
+      "requireFullScreen": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
