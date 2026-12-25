@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionFor } from "./shortcuts.ts";
+import { actionFor, COMMANDS } from "./shortcuts.ts";
 
 describe("keyboard shortcuts", () => {
   it("moves between hunks and opens the panels", () => {
@@ -24,5 +24,20 @@ describe("keyboard shortcuts", () => {
   it("ignores keys with no binding, including prototype names", () => {
     expect(actionFor({ key: "x" }, false)).toBeNull();
     expect(actionFor({ key: "constructor" }, false)).toBeNull();
+  });
+});
+
+describe("the iPad key commands", () => {
+  it("has one command for each action, named as the iPad expects", () => {
+    expect(COMMANDS.map((command) => command.action).sort()).toEqual([
+      "close",
+      "comments",
+      "files",
+      "next-hunk",
+      "previous-hunk",
+    ]);
+    expect(COMMANDS.find((command) => command.action === "close")?.input).toBe(
+      "escape",
+    );
   });
 });
