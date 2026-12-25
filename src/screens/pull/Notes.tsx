@@ -1,6 +1,9 @@
-// Every comment in reading order, the text they become, and Copy.
+// Every comment in reading order, the text they become, and Copy. One structure on every shape: a
+// phone shows the heading and puts Copy in the list, a panel leaves the heading out and keeps Copy
+// at the foot. The composer sits at the same place in both, so a draft survives a change of shape.
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locationOf, type Draft } from "../../domain/draft.ts";
 import { orderDrafts, promptFor, type FeedbackStyle } from "../../domain/feedback.ts";
 import { pullHref } from "../../domain/route.ts";
@@ -10,15 +13,14 @@ import { navigate } from "../../state/router";
 import { Button, Eyebrow, Segmented, type } from "../../ui/common.tsx";
 import { Composer } from "../../ui/Composer.tsx";
 import { NoteItem } from "../../ui/NoteItem.tsx";
-import { c } from "../../ui/theme.ts";
+import { c, gutter } from "../../ui/theme.ts";
 import type { Review } from "./useReview.ts";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-// `panel` scrolls by itself, keeps Copy at the bottom, and keeps the general comment open when the
-// address moves on.
-export function Notes({ review, composing, onOpen, panel }: { review: Review; composing: boolean; onOpen: (note: Draft) => void; panel?: boolean }) {
+export function Notes({ review, composing, onOpen, phone = false }: { review: Review; composing: boolean; onOpen: (note: Draft) => void; phone?: boolean }) {
   const app = useApp();
+  const insets = useSafeAreaInsets();
   const { pull, drafts } = review;
   const [style, setStyle] = useState<FeedbackStyle>("full");
   const [status, setStatus] = useState("");
@@ -32,7 +34,7 @@ export function Notes({ review, composing, onOpen, panel }: { review: Review; co
   }, [composing]);
   const close = () => {
     setHeld(false);
-    if (composing || !panel) navigate(pullHref(pull.id, "notes"));
+    if (composing) navigate(pullHref(pull.id, "notes"));
   };
 
   const copy = async () => {
@@ -45,13 +47,13 @@ export function Notes({ review, composing, onOpen, panel }: { review: Review; co
   const body = (
     <View style={{ gap: 16 }}>
       <View style={{ gap: 4 }}>
-        {!panel && <Eyebrow>Comments</Eyebrow>}
-        {!panel && <Text role="heading" style={type.heading}>Hand off to an agent</Text>}
+        {phone && <Eyebrow>Comments</Eyebrow>}
+        {phone && <Text role="heading" style={type.heading}>Hand off to an agent</Text>}
         <Text style={type.body}>
           {plural(changes, "change")} to make, {plural(drafts.length - changes, "question")} to answer
         </Text>
       </View>
-      {composing || (panel && held) ? (
+      {composing || held ? (
         <Composer
           label="General comment"
           voicePrompt={review.voicePrompt}
@@ -63,7 +65,14 @@ export function Notes({ review, composing, onOpen, panel }: { review: Review; co
           }}
         />
       ) : (
-        <Button label="Add general comment" onPress={() => navigate(pullHref(pull.id, "notes", true))} style={{ alignSelf: "flex-start" }} />
+        <Button
+          label="Add general comment"
+          onPress={() => {
+            setHeld(true);
+            navigate(pullHref(pull.id, "notes", true));
+          }}
+          style={{ alignSelf: "flex-start" }}
+        />
       )}
       {notes.length === 0 ? (
         <View style={{ gap: 6 }}>
@@ -79,7 +88,7 @@ export function Notes({ review, composing, onOpen, panel }: { review: Review; co
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
             <Segmented label="Prompt style" value={style} onChange={setStyle} options={[{ value: "full", label: "Full" }, { value: "compact", label: "Compact" }]} />
-            {!panel && copyButton}
+            {phone && copyButton}
           </View>
           <Button label={preview ? "Hide prompt preview" : "Prompt preview"} kind="plain" onPress={() => setPreview(!preview)} style={{ alignSelf: "flex-start" }} />
           {preview && (
@@ -91,11 +100,16 @@ export function Notes({ review, composing, onOpen, panel }: { review: Review; co
       )}
     </View>
   );
-  if (!panel) return body;
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
-      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12 }}>{body}</ScrollView>
-      {notes.length > 0 && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: c.line }}>{copyButton}</View>}
+      <ScrollView
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={phone ? { padding: gutter, paddingBottom: insets.bottom + 24 } : { padding: 12 }}
+      >
+        {body}
+      </ScrollView>
+      {!phone && notes.length > 0 && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: c.line }}>{copyButton}</View>}
     </View>
   );
 }

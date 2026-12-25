@@ -37,7 +37,7 @@ test("merged prose takes comments on the new and on the old lines", async ({ pag
 
   await shot(page, "32-old-line-selected");
   await add(page, "The old wording was wrong.");
-  await expect(page.getByTestId("note")).toHaveCount(2);
+  await expect(page.getByTestId("note").filter({ visible: true })).toHaveCount(2);
 
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
@@ -58,7 +58,7 @@ test("the view switch shows old and new lines apart, with their comments", async
   await page.getByRole("button", { name: "Done" }).click();
   await expect(doc(page, "additions", 3)).not.toContainText("any error a 5xx");
   await expect(doc(page, "deletions", 3)).toContainText("any error status");
-  await expect(page.getByTestId("note")).toContainText("Keep me.");
+  await expect(page.getByTestId("note").filter({ visible: true })).toContainText("Keep me.");
   await doc(page, "additions", 3).scrollIntoViewIfNeeded();
   await shot(page, "33-markdown-apart");
   expect(errors).toEqual([]);
@@ -82,7 +82,7 @@ test("dims noise, marks a move and opens a folded hunk", async ({ page }) => {
   await imported.click();
   await add(page, "Is verify used?");
   await expect(folded).toBeDisabled();
-  await expect(page.getByTestId("note")).toContainText("Is verify used?");
+  await expect(page.getByTestId("note").filter({ visible: true })).toContainText("Is verify used?");
 
   await page.getByRole("button", { name: /^Files,/ }).click();
   await page.getByRole("dialog").getByText("pnpm-lock.yaml").click();
