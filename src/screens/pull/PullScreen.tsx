@@ -108,8 +108,8 @@ function Loaded({ view, compose, artifact, pull, state }: Props & { pull: PullRe
     if (view === "notes") navigate(pullHref(pull.id, main.current));
   };
   // A desk starts with its panel open, and a slide-over with it closed. Crossing between the two
-  // sets that default again; a change of shape alone never remounts the panel's content.
-  useEffect(() => setOpen(desk), [desk]);
+  // sets that default again, but the comments' own address keeps them open either way.
+  useEffect(() => setOpen(desk || view === "notes"), [desk]);
   useEffect(() => {
     if (view === "notes") {
       setSide("comments");

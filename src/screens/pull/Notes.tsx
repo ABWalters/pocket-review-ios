@@ -105,6 +105,7 @@ export function Notes({ review, composing, onOpen, phone = false }: { review: Re
       <ScrollView
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={phone ? { padding: gutter, paddingBottom: insets.bottom + 24 } : { padding: 12 }}
       >
         {body}

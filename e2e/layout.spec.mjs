@@ -185,3 +185,15 @@ test("a phone keeps its tab row, and its comments are a page of their own", asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(errors).toEqual([]);
 });
+
+test("a comments address stays open through a turn below 900 points", async ({ page }) => {
+  await page.setViewportSize({ width: 1133, height: 744 });
+  await page.goto(NOTES);
+  await expect(page.getByRole("button", { name: "Add general comment" })).toBeVisible();
+  await page.setViewportSize({ width: 744, height: 1133 });
+  // The panel's state follows the turn a render later; let it settle before reading it.
+  await page.waitForTimeout(400);
+  await expect(page.getByRole("button", { name: "Add general comment" })).toBeVisible();
+  await expect(page).toHaveURL(/\/notes$/);
+  expect(errors).toEqual([]);
+});
