@@ -12,7 +12,8 @@
   "submit": {
     "production": {
       "ios": {
-        "appName": "Readthrough"
+        "appName": "Readthrough",
+        "ascAppId": "6850704872"
       }
     }
   }
