@@ -1,7 +1,7 @@
 // Where the reader is in the article: which cards to draw, the file and hunk on screen, and
 // scrolling to them. Positions are measured on demand, in window coordinates.
 import type { ViewRef } from "../../ui/refs.ts";
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView } from "react-native";
 import { currentHunk, hunksOf, targetHunk } from "../../domain/hunks.ts";
 import type { PullFile } from "../../domain/pull-request.ts";
@@ -31,7 +31,9 @@ export function useArticle(
   const cards = useRef(new Map<string, ViewRef>());
   const hunks = useRef(new Map<string, ViewRef>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const height = useWindowDimensions().height;
+  const { width, height } = useWindowDimensions();
+  // The file the reader was in at the last measurement, to return to after a resize.
+  const lastPath = useRef("");
   const [mounted, setMounted] = useState<ReadonlySet<string>>(new Set());
   const [position, setPosition] = useState<Position>({ pinned: "", path: "", hunk: -1, hunks: 0 });
   const latest = useRef({ files, collapsed, topInset });
@@ -72,6 +74,7 @@ export function useArticle(
       hunk: currentHunk(found, inset + 16),
       hunks: found.length,
     };
+    lastPath.current = next.path;
     setPosition((current) =>
       current.pinned === next.pinned && current.path === next.path && current.hunk === next.hunk && current.hunks === next.hunks
         ? current
@@ -90,6 +93,24 @@ export function useArticle(
 
   const scrollBy = (delta: number, animated = true) =>
     scroll.current?.scrollTo({ y: Math.max(0, offset.current + delta), animated });
+
+  const toFile = async (path: string, animated = true, past?: number) => {
+    setMounted((current) => new Set([...current, path]));
+    const top = await topOf(cards.current.get(path));
+    if (top !== null) scrollBy(top - latest.current.topInset + (past ?? -8), animated);
+  };
+
+  // A rotation or a window resize reflows the article, so the same offset is a different place.
+  // Return to the header of the file the reader was in, then measure again. The first run has
+  // no file yet and only measures.
+  useEffect(() => {
+    const path = lastPath.current;
+    if (!path) {
+      schedule();
+      return;
+    }
+    void toFile(path, false).then(schedule);
+  }, [width, height]);
 
   return {
     scroll,
@@ -122,10 +143,6 @@ export function useArticle(
       return top === null ? null : { path: pinned, past: latest.current.topInset - top };
     },
     // `past` returns to a spot inside the file instead of its header.
-    async toFile(path: string, animated = true, past?: number) {
-      setMounted((current) => new Set([...current, path]));
-      const top = await topOf(cards.current.get(path));
-      if (top !== null) scrollBy(top - latest.current.topInset + (past ?? -8), animated);
-    },
+    toFile,
   };
 }
