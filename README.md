@@ -11,8 +11,11 @@ request; a Files sheet with list and tree, filters and fold commands; one collap
 in the reading tools (hold it for Collapse viewed); Viewed marks and Markdown preview; a Markdown
 reader and a sandboxed HTML viewer for artifacts; and voice comments.
 
-From 900 px wide, the inbox has a preview beside it, and a pull request keeps its files and comments
-next to the page: in one switching panel, or on both sides from 1200 px.
+Tablets use one layout from 700 px wide. Below 900 px, a pull request's files and comments slide over
+the page. From 900 px they dock beside it, in one switching panel that can be hidden, and the inbox
+has a preview beside it. From 1280 px, files, page and comments all show, one column each. Below
+700 px the phone layout is unchanged. On the web, `j` and `k` move between hunks, `f` and `c` open
+files and comments, and `Escape` closes a panel. The native app has no hardware keyboard keys yet.
 
 Added lines have a solid edge bar and `+`, removed lines a striped bar and `−`, and the changed words
 are highlighted. In Markdown and other prose, an old and a new paragraph that are alike share one

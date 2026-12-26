@@ -45,6 +45,7 @@ export function TabPager({
   covered,
   onDrag,
   onSwipe,
+  frame,
   children,
 }: {
   pager: Pager;
@@ -55,6 +56,9 @@ export function TabPager({
   onDrag: () => void;
   onSwipe: (index: number) => void;
   children: (index: number) => ReactNode;
+  // Draws the tabs inside a frame that the swipe covers too, so a swipe starting on a panel
+  // beside them still turns the tabs.
+  frame?: (tabs: ReactNode) => ReactNode;
 }) {
   const { index, page, pill, opacity, swiped } = pager;
   const width = useSharedValue(useWindowDimensions().width);
@@ -120,15 +124,20 @@ export function TabPager({
           // `clip` also stops the browser scrolling sideways to a tab that is out of view.
           style={{ flex: 1, overflow: Platform.OS === "web" ? ("clip" as "hidden") : "hidden" }}
         >
-          <Animated.View style={[{ flex: 1 }, fade]}>
-            {Array.from({ length: count }, (_, at) =>
-              pager.drawn.has(at) ? (
-                <Page key={at} at={at} current={at === index} shown={at === index && !covered} page={page} width={width} report={report}>
-                  {children(at)}
-                </Page>
-              ) : null,
-            )}
-          </Animated.View>
+          {(() => {
+            const tabs = (
+              <Animated.View style={[{ flex: 1 }, fade]}>
+                {Array.from({ length: count }, (_, at) =>
+                  pager.drawn.has(at) ? (
+                    <Page key={at} at={at} current={at === index} shown={at === index && !covered} page={page} width={width} report={report}>
+                      {children(at)}
+                    </Page>
+                  ) : null,
+                )}
+              </Animated.View>
+            );
+            return frame ? frame(tabs) : tabs;
+          })()}
         </View>
       </GestureDetector>
     </SwipeBlock.Provider>

@@ -1,14 +1,13 @@
-// The wide screen's frame for one pull request: a header with the tabs, files on the left, the
-// page in the middle and comments on the right. Narrower, files and comments share the left panel.
-import { useEffect, useState, type ReactNode } from "react";
+// The tablet and desk header, the switch between files and comments in a side panel, and the
+// reading bar on a three-column screen. The frame that places them is PullFrame.
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowDown, ArrowLeft, ArrowUp, SlidersHorizontal } from "lucide-react-native";
+import { ArrowDown, ArrowLeft, ArrowUp, PanelLeft, SlidersHorizontal } from "lucide-react-native";
 import { hunkText, selectionLabel } from "../../domain/pill-state.ts";
 import { pullHref, type PullView } from "../../domain/route.ts";
 import { navigate } from "../../state/router";
-import { Eyebrow, IconButton, Segmented, type } from "../../ui/common.tsx";
-import { useLayout } from "../../ui/layout.ts";
+import { IconButton, Segmented, type } from "../../ui/common.tsx";
+import { type Side } from "../../ui/layout.ts";
 import { c } from "../../ui/theme.ts";
 import { FoldButton } from "./FoldButton.tsx";
 import type { useArticle } from "./useArticle.ts";
@@ -17,48 +16,40 @@ import type { Review } from "./useReview.ts";
 
 export const DESK_HEAD = 56;
 export const READ_BAR = 44;
-const SWITCH = 52;
+export const SWITCH = 52;
 
 export type DeskView = Exclude<PullView, "notes">;
 
-export function Desk({
+export function DeskHeader({
   review,
-  view,
   shown,
   artifacts,
   onSettings,
-  files,
-  comments,
-  children,
+  panel,
+  hideable,
 }: {
   review: Review;
-  // What the address asks for, and what the middle column shows for it.
-  view: PullView;
+  // The page shown beside the panel, which is never the comments.
   shown: DeskView;
   artifacts: number;
   onSettings: () => void;
-  files: ReactNode;
-  comments: ReactNode;
-  children: ReactNode;
+  panel: { open: boolean; toggle: () => void };
+  // Narrower than WIDE, the panel can be hidden to give the page the room.
+  hideable: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { wide } = useLayout();
-  const { pull, drafts } = review;
-  const [side, setSide] = useState<"files" | "comments">(view === "notes" ? "comments" : "files");
-  useEffect(() => {
-    if (view === "notes") setSide("comments");
-  }, [view]);
-  const pick = (next: "files" | "comments") => {
-    setSide(next);
-    // Leaving the comments also leaves their address.
-    if (next === "files" && view === "notes") navigate(pullHref(pull.id, shown));
-  };
+  const { pull } = review;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+    <View style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, backgroundColor: c.bg }}>
       <View style={{ height: DESK_HEAD, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: c.line }}>
         <IconButton label="Back to pull requests" onPress={() => navigate("#/")}>
           <ArrowLeft size={20} color={c.fg2} />
         </IconButton>
+        {hideable && (
+          <IconButton label={panel.open ? "Hide side panel" : "Show files and comments"} pressed={panel.open} onPress={panel.toggle} style={{ borderRadius: 8 }}>
+            <PanelLeft size={19} color={c.fg2} />
+          </IconButton>
+        )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={[type.uiMedium, { fontSize: 14, lineHeight: 19 }]}>{pull.title}</Text>
           <Text numberOfLines={1} style={type.meta}>{pull.repo} · #{pull.number} · {pull.author}</Text>
@@ -77,43 +68,39 @@ export function Desk({
           <SlidersHorizontal size={18} color={c.fg2} />
         </IconButton>
       </View>
-      <View style={{ flex: 1, flexDirection: "row", minHeight: 0, paddingBottom: insets.bottom }}>
-        <View style={{ width: wide ? 264 : 300, borderRightWidth: 1, borderRightColor: c.line }}>
-          {!wide && (
-            <View style={{ height: SWITCH, padding: 8, paddingBottom: 0 }}>
-              <Segmented
-                label="Side panel"
-                value={side}
-                onChange={pick}
-                options={[{ value: "files", label: `Files ${pull.files.length}` }, { value: "comments", label: `Comments ${drafts.length}` }]}
-              />
-            </View>
-          )}
-          {wide || side === "files" ? files : null}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
-        {/* Comments stay mounted here, so unsent text survives the switch and a resize. Narrower,
-            they are laid over the left panel. */}
-        <View
-          style={
-            wide
-              ? { width: 312, borderLeftWidth: 1, borderLeftColor: c.line }
-              : { position: "absolute", top: SWITCH, bottom: insets.bottom, left: 0, width: 299, backgroundColor: c.bg, display: side === "comments" ? "flex" : "none" }
-          }
-        >
-          {wide && (
-            <View style={{ height: READ_BAR, justifyContent: "center", paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: c.line }}>
-              <Eyebrow>Comments {drafts.length}</Eyebrow>
-            </View>
-          )}
-          {comments}
-        </View>
-      </View>
     </View>
   );
 }
 
-// Above the diff: the file being read, the hunk arrows, fold, and an unsent comment to reopen.
+// The panel's two pages: files, or comments. Both stay mounted, so switching loses no draft.
+export function PanelSwitch({
+  side,
+  files,
+  comments,
+  onPick,
+}: {
+  side: Side;
+  files: number;
+  comments: number;
+  onPick: (side: Side) => void;
+}) {
+  return (
+    <View style={{ height: SWITCH, padding: 8, paddingBottom: 0 }}>
+      <Segmented
+        label="Side panel"
+        value={side}
+        onChange={onPick}
+        options={[
+          { value: "files", label: `Files ${files}` },
+          { value: "comments", label: `Comments ${comments}` },
+        ]}
+      />
+    </View>
+  );
+}
+
+// Above the diff on a three-column screen: the file being read, the hunk arrows, fold, and an
+// unsent comment to reopen. Narrower screens keep the hunk arrows by the thumb, in the pill.
 export function ReadingBar({ review, article, fold }: { review: Review; article: ReturnType<typeof useArticle>; fold: Fold }) {
   const insets = useSafeAreaInsets();
   const { path, hunk, hunks } = article.position;

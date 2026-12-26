@@ -24,6 +24,7 @@ export function BottomPill({
   hunk,
   onStep,
   onFiles,
+  onComments,
   fold,
 }: {
   review: Review;
@@ -32,6 +33,8 @@ export function BottomPill({
   hunk: { current: number; count: number };
   onStep: (direction: 1 | -1) => void;
   onFiles: () => void;
+  // Opens the comments in a panel. Without it, the comments are a page of their own.
+  onComments?: () => void;
   fold: Fold;
 }) {
   const insets = useSafeAreaInsets();
@@ -106,7 +109,7 @@ export function BottomPill({
           </>
         )}
         {notes > 0 && (
-          <Pressable accessibilityRole="button" accessibilityLabel={commentsLabel(notes)} onPress={() => navigate(pullHref(pull.id, "notes"))} style={{ minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={commentsLabel(notes)} onPress={onComments ?? (() => navigate(pullHref(pull.id, "notes")))} style={{ minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 }}>
             <MessageSquare size={16} color={c.fg} />
             <Text style={type.meta}>{notes}</Text>
           </Pressable>

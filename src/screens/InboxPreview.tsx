@@ -7,7 +7,7 @@ import { describeError } from "../github/source.ts";
 import { askFolder } from "../state/intent.ts";
 import { navigate } from "../state/router";
 import { Notice, Skeleton } from "../ui/common.tsx";
-import { useLayout } from "../ui/layout.ts";
+import { useLayout } from "../ui/useLayout.ts";
 import { Overview } from "./pull/Overview.tsx";
 import { Freshness } from "./pull/Freshness.tsx";
 import { usePull } from "./pull/usePull.ts";

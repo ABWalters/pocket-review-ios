@@ -12,6 +12,7 @@ import { reachedLimit, pushLevel } from "../domain/voice.ts";
 import type { VoiceFailureCode } from "../domain/transcribe.ts";
 import { transcribe, VoiceFailure } from "../openai/transcribe.ts";
 import { deleteRecording, readRecording, webMimeType } from "../platform/recording";
+import { holdVoice } from "./voiceLock.ts";
 
 export type Phase = "idle" | "recording" | "transcribing" | "error";
 
@@ -33,6 +34,9 @@ export function useVoiceNote(
   apiKey: string,
   prompt: string,
   onText: (text: string, seconds: number) => void,
+  // False while the comment's own screen is hidden. A recording then stops and is turned into text
+  // in its draft, so the microphone never stays live off screen.
+  live = true,
 ) {
   const [options] = useState(() => ({
     ...RecordingPresets.HIGH_QUALITY,
@@ -150,10 +154,19 @@ export function useVoiceNote(
     if (reachedLimit(seconds)) void finish(true);
   }, [status.durationMillis]);
 
+  useEffect(() => {
+    holdVoice(state.phase === "recording" || state.phase === "transcribing");
+  }, [state.phase]);
+
+  useEffect(() => {
+    if (!live && recording.current) void finish(true);
+  }, [live]);
+
   // Leaving the composer releases the microphone and the audio.
   useEffect(
     () => () => {
       run.current += 1;
+      holdVoice(false);
       if (recording.current) {
         recording.current = false;
         void recorder.stop().catch(() => undefined);

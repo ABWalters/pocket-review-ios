@@ -11,7 +11,7 @@ import { useApp } from "../state/app.tsx";
 import { scoped } from "../state/scoped.tsx";
 import { navigate } from "../state/router";
 import { Button, IconButton, Meta, Notice, Skeleton, type } from "../ui/common.tsx";
-import { useLayout } from "../ui/layout.ts";
+import { useLayout } from "../ui/useLayout.ts";
 import { c, gutter } from "../ui/theme.ts";
 import { InboxHeader } from "./InboxHeader.tsx";
 import { InboxPreview } from "./InboxPreview.tsx";

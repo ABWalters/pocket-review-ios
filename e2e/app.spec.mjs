@@ -69,7 +69,7 @@ test("reads a diff, comments a range and copies it for an agent", async ({ page 
   await commentText(page).fill("Cap the jitter too.");
   await shot(page, "06-composer");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByTestId("note")).toContainText("Cap the jitter too.");
+  await expect(page.getByTestId("note").filter({ visible: true })).toContainText("Cap the jitter too.");
 
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("1 comment copied");
@@ -81,7 +81,7 @@ test("reads a diff, comments a range and copies it for an agent", async ({ page 
   await shot(page, "07-note-and-copied");
 
   await page.reload();
-  await expect(page.getByTestId("note")).toContainText("Cap the jitter too.");
+  await expect(page.getByTestId("note").filter({ visible: true })).toContainText("Cap the jitter too.");
   expect(errors).toEqual([]);
 });
 
