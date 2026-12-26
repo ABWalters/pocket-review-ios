@@ -143,12 +143,19 @@ export function createLiveGitHub(
     return sortChecks([...(runs ?? []), ...(statuses ?? [])]);
   }
 
-  const viewer = (): Promise<string> =>
-    get<{ login: string }>("/user").then(
+  // Read once; a failed read is not kept, so the next call asks again. Then nothing counts as your
+  // own, so HTML artifacts keep their trust screen.
+  let login: Promise<string> | undefined;
+  const viewer = (): Promise<string> => {
+    login ??= get<{ login: string }>("/user").then(
       (user) => user.login,
-      // Then nothing counts as your own, so HTML artifacts keep their trust screen.
-      () => "",
+      () => {
+        login = undefined;
+        return "";
+      },
     );
+    return login;
+  };
 
   // How many commits the head is past `from`. Null when GitHub cannot compare them.
   const behind = (ref: PullRequestRef, from: string, head: string): Promise<number | null> =>
@@ -167,6 +174,7 @@ export function createLiveGitHub(
   };
 
   return {
+    viewer,
     listPulls: (extraRepos, repos, count) =>
       fillList(
         startList(queriesFor(extraRepos, repos)),

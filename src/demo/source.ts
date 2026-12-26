@@ -21,6 +21,8 @@ function listOf(repos: string, count: number): PullList {
 }
 
 export const demoGitHub: GitHubSource = {
+  // The made-up author of the demo's own pull request, so the list shows one without a badge.
+  viewer: async () => "octo-dev",
   listPulls: async (_extra, repos, count) => listOf(repos.join(), Math.max(count, PAGE_SIZE)),
   morePulls: async (list) => listOf(list.streams[0]?.query ?? "", list.items.length + PAGE_SIZE),
   listAllPulls: async () => [...ALL],

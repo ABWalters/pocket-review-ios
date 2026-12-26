@@ -69,7 +69,8 @@ export function InboxHeader(props: InboxHeaderProps) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1 }}>
           <SearchField
-            placeholder="Search title, repo, author or number"
+            variant="filled"
+            placeholder={desk ? "Search" : "Search title, repo, author or number"}
             value={query}
             onChangeText={props.onQuery}
             accessibilityLabel="Search pull requests"

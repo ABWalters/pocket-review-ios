@@ -1,21 +1,25 @@
 // The open pull requests, newest first, 20 at a time. The saved list shows at once. The header filters by repository and searches.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Settings } from "lucide-react-native";
 import { countLine, scopeTitle } from "../domain/inbox-header.ts";
+import { isOwnLogin, repoLabeler } from "../domain/pull-row.ts";
 import { listHref, pullHref } from "../domain/route.ts";
 import { timeAgo } from "../domain/time.ts";
 import { describeError } from "../github/source.ts";
 import { useApp } from "../state/app.tsx";
 import { scoped } from "../state/scoped.tsx";
 import { navigate } from "../state/router";
-import { Button, IconButton, Meta, Notice, Skeleton, type } from "../ui/common.tsx";
+import { Button, IconButton, Notice, Skeleton, type } from "../ui/common.tsx";
 import { useLayout } from "../ui/useLayout.ts";
 import { c, gutter } from "../ui/theme.ts";
 import { InboxHeader } from "./InboxHeader.tsx";
 import { InboxPreview } from "./InboxPreview.tsx";
+import { InboxRow } from "./InboxRow.tsx";
+import { DESK_PADDING } from "./row-metrics.ts";
 import { useInbox } from "./useInbox.ts";
+import { useViewer } from "./useViewer.ts";
 import { RepoFilterSheet } from "./RepoFilterSheet.tsx";
 
 // The row last previewed on a wide screen, kept while a pull request is open.
@@ -34,6 +38,12 @@ function Inbox({ repos }: { repos: readonly string[] }) {
   const selected = repos.length > 0 ? repos : app.repoFilter;
   const inbox = useInbox(selected, query);
   const { page, items, searching, inScope, elsewhere } = inbox;
+  const viewer = useViewer();
+  // Names repeat only across owners; the label keeps the owner just for those.
+  const repoLabel = useMemo(() => {
+    const listed = items.map((pull) => pull.repo);
+    return repoLabeler([...(page?.repos ?? []).map((item) => item.repo), ...listed]);
+  }, [page, items]);
   // A pull or the Refresh link always loads; the spinner shows only for a pull.
   const [pulling, setPulling] = useState(false);
   useEffect(() => {
@@ -90,7 +100,15 @@ function Inbox({ repos }: { repos: readonly string[] }) {
   const list = (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ width: "100%", maxWidth: 680, alignSelf: "center", padding: desk ? 16 : gutter, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 16 }}
+      contentContainerStyle={{
+        width: "100%",
+        maxWidth: 680,
+        alignSelf: "center",
+        padding: desk ? DESK_PADDING : gutter,
+        paddingTop: insets.top + 8,
+        paddingBottom: insets.bottom + 40,
+        gap: 16,
+      }}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => refresh(true)} />}
     >
       {app.demo && (
@@ -121,28 +139,17 @@ function Inbox({ repos }: { repos: readonly string[] }) {
         />
       )}
       {items.length > 0 && (
-        <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 6 }}>
-          {items.map((pull, index) => (
-            <Pressable
+        <View>
+          {items.map((pull) => (
+            <InboxRow
               key={pull.id}
-              testID="pull-row"
-              accessibilityRole="link"
-              aria-current={desk && pull.id === previewed ? "true" : undefined}
+              pull={pull}
+              repoLabel={repoLabel(pull.repo)}
+              showAuthor={!isOwnLogin(pull.author, viewer)}
+              desk={desk}
+              picked={pull.id === previewed}
               onPress={() => open(pull.id)}
-              style={[
-                { padding: 14, gap: 6, borderTopWidth: index ? 1 : 0, borderTopColor: c.line2 },
-                desk && { paddingLeft: 11, borderLeftWidth: 3, borderLeftColor: pull.id === previewed ? c.fg : "transparent", backgroundColor: pull.id === previewed ? c.track : c.bg },
-              ]}
-            >
-              <Text style={type.meta}>
-                {String(index + 1).padStart(2, "0")} · {pull.repo} · #{pull.number}
-              </Text>
-              <Text style={[type.subhead, desk && { fontSize: 16, lineHeight: 21 }]}>{pull.title}</Text>
-              <View style={{ flexDirection: "row", gap: 6 }}>
-                <Meta>{pull.author}</Meta>
-                <Meta>{timeAgo(pull.updatedAt)}</Meta>
-              </View>
-            </Pressable>
+            />
           ))}
         </View>
       )}

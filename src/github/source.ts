@@ -14,6 +14,8 @@ export class GitHubError extends Error {
 }
 
 export interface GitHubSource {
+  // Your login, so your own pull requests can drop the author badge. Empty when GitHub does not say.
+  viewer(): Promise<string>;
   // The newest open pull requests you wrote or were asked to review, plus those in the extra
   // repositories: at least `count` of them when there are that many. `repos` filters on GitHub.
   listPulls(extraRepos: readonly string[], repos: readonly string[], count: number): Promise<PullList>;

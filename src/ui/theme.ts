@@ -31,6 +31,8 @@ export const c = {
   chipBg: '#f3f5ff',
   chipLine: '#dfe4f7',
   chipFg: '#3451b2',
+  // The outline around an author badge on an inbox row.
+  badgeLine: '#d4d4d4',
   btn: '#111111',
   btnText: '#ffffff',
 } as const;

@@ -173,11 +173,19 @@ export function Field(props: TextInputProps) {
   );
 }
 
-export function SearchField(props: TextInputProps) {
+// "boxed" has an outline. "filled" is a grey field with no outline, for the inbox's search.
+export function SearchField({
+  variant = "boxed",
+  ...props
+}: TextInputProps & { readonly variant?: "boxed" | "filled" }) {
   return (
-    <View style={s.search}>
-      <Search size={15} color={c.faint} />
-      <Field {...props} style={{ flex: 1, borderWidth: 0 }} />
+    <View style={[s.search, variant === "filled" && s.searchFilled]}>
+      <Search size={15} color={variant === "filled" ? c.muted : c.faint} />
+      <Field
+        placeholderTextColor={variant === "filled" ? c.muted : c.faint}
+        {...props}
+        style={{ flex: 1, borderWidth: 0 }}
+      />
     </View>
   );
 }
@@ -279,4 +287,5 @@ const s = StyleSheet.create({
     borderColor: c.line,
     borderRadius: 6,
   },
+  searchFilled: { height: 46, paddingLeft: 12, borderWidth: 0, backgroundColor: c.track },
 });
